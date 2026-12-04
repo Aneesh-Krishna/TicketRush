@@ -21,5 +21,6 @@
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/TicketRush.ArchitectureTests/TicketRush.ArchitectureTests.csproj" />
+    <Project Path="tests/TicketRush.IntegrationTests/TicketRush.IntegrationTests.csproj" />
   </Folder>
 </Solution>

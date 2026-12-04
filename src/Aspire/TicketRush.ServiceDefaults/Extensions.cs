@@ -111,7 +111,8 @@ public static class Extensions
     {
         // Adding health checks endpoints to applications in non-development environments has security implications.
         // See https://aka.ms/aspire/healthchecks for details before enabling these endpoints in non-development environments.
-        if (app.Environment.IsDevelopment())
+        // "Testing" is the environment the integration tests run in (TicketRushApiFactory); never used in production.
+        if (app.Environment.IsDevelopment() || app.Environment.IsEnvironment("Testing"))
         {
             // All health checks must pass for app to be considered ready to accept traffic after starting
             app.MapHealthChecks(HealthEndpointPath);
