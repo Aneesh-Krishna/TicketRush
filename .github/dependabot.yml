@@ -1,0 +1,40 @@
+# Dependabot version updates. Docs:
+# https://docs.github.com/code-security/dependabot/working-with-dependabot/dependabot-options-reference
+#
+# Every ecosystem runs weekly. Minor and patch bumps are grouped into one PR per ecosystem;
+# major bumps (possible breaking changes) still arrive as one PR each, to be reviewed on their own.
+# Security updates are separate and not affected by this file's schedule.
+version: 2
+
+updates:
+  # NuGet: versions live in Directory.Packages.props (central package management),
+  # so Dependabot edits that one file instead of each .csproj.
+  - package-ecosystem: nuget
+    directory: "/"
+    schedule:
+      interval: weekly
+      day: monday
+    groups:
+      nuget-minor-and-patch:
+        update-types: [minor, patch]
+
+  # GitHub Actions used by the workflows in .github/workflows.
+  - package-ecosystem: github-actions
+    directory: "/"
+    schedule:
+      interval: weekly
+      day: monday
+    groups:
+      actions-minor-and-patch:
+        update-types: [minor, patch]
+
+  # Docker base images. No Dockerfile exists yet (they arrive with the per-service images in Phase 5),
+  # so the glob makes Dependabot find them wherever they are added without editing this file.
+  - package-ecosystem: docker
+    directories: ["**/*"]
+    schedule:
+      interval: weekly
+      day: monday
+    groups:
+      docker-minor-and-patch:
+        update-types: [minor, patch]
