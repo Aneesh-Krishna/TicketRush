@@ -1,0 +1,25 @@
+<Solution>
+  <Folder Name="/src/" />
+  <Folder Name="/src/Api/">
+    <Project Path="src/Api/TicketRush.Api/TicketRush.Api.csproj" />
+  </Folder>
+  <Folder Name="/src/Aspire/">
+    <Project Path="src/Aspire/TicketRush.AppHost/TicketRush.AppHost.csproj" />
+    <Project Path="src/Aspire/TicketRush.ServiceDefaults/TicketRush.ServiceDefaults.csproj" />
+  </Folder>
+  <Folder Name="/src/BuildingBlocks/">
+    <Project Path="src/BuildingBlocks/TicketRush.BuildingBlocks/TicketRush.BuildingBlocks.csproj" />
+  </Folder>
+  <Folder Name="/src/Modules/" />
+  <Folder Name="/src/Modules/Catalog/">
+    <Project Path="src/Modules/Catalog/TicketRush.Modules.Catalog.Contracts/TicketRush.Modules.Catalog.Contracts.csproj" />
+    <Project Path="src/Modules/Catalog/TicketRush.Modules.Catalog/TicketRush.Modules.Catalog.csproj" />
+  </Folder>
+  <Folder Name="/src/Modules/Identity/">
+    <Project Path="src/Modules/Identity/TicketRush.Modules.Identity.Contracts/TicketRush.Modules.Identity.Contracts.csproj" />
+    <Project Path="src/Modules/Identity/TicketRush.Modules.Identity/TicketRush.Modules.Identity.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/TicketRush.ArchitectureTests/TicketRush.ArchitectureTests.csproj" />
+  </Folder>
+</Solution>
