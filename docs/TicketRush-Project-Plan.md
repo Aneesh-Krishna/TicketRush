@@ -655,10 +655,10 @@ Step-by-step instructions with the reasoning behind each step: [TicketRush-Setup
 - [ ] Catalog CRUD: venues, seat maps, events, pricing tiers; organizers can edit only their own events (resource-based authorization)
 - [ ] EF Core migrations, one schema per module; extend the architecture tests as modules gain code
 - [ ] Shared integration-test fixture: one Postgres container per test run (Testcontainers), Respawn to reset data, `WebApplicationFactory`
-- [ ] Global exception handling (`IExceptionHandler`) + ProblemDetails; Result pattern for expected failures
-- [ ] FluentValidation; Options pattern with `ValidateOnStart`
-- [ ] Serilog + OpenTelemetry basics (Aspire gives you traces from day one), health checks (liveness vs readiness)
-- [ ] API versioning, OpenAPI + Scalar
+- [x] Global exception handling (`IExceptionHandler`) + ProblemDetails; Result pattern for expected failures
+- [x] FluentValidation; Options pattern with `ValidateOnStart`
+- [x] Serilog + OpenTelemetry basics (Aspire gives you traces from day one), health checks (liveness vs readiness)
+- [x] API versioning, OpenAPI + Scalar
 - [ ] Security baseline from the Security playbook: security headers, strict CORS, fallback "authenticated" policy, request size limits, PII-masking log policy, audit log table, least-privilege DB roles (`migrator` vs `app`)
 - [ ] CI security: NuGet audit failing on vulnerable packages, Dependabot, CodeQL, gitleaks
 

@@ -7,12 +7,18 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <PackageReference Include="Asp.Versioning.Mvc.ApiExplorer" />
+    <PackageReference Include="Asp.Versioning.OpenApi" />
     <PackageReference Include="Aspire.Npgsql" />
     <PackageReference Include="Aspire.Seq" />
     <PackageReference Include="Microsoft.AspNetCore.OpenApi" />
+    <PackageReference Include="Scalar.AspNetCore" />
+    <PackageReference Include="Serilog.AspNetCore" />
+    <PackageReference Include="Serilog.Sinks.OpenTelemetry" />
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\..\BuildingBlocks\TicketRush.BuildingBlocks\TicketRush.BuildingBlocks.csproj" />
     <ProjectReference Include="..\..\Aspire\TicketRush.ServiceDefaults\TicketRush.ServiceDefaults.csproj" />
     <ProjectReference Include="..\..\Modules\Identity\TicketRush.Modules.Identity\TicketRush.Modules.Identity.csproj" />
     <ProjectReference Include="..\..\Modules\Catalog\TicketRush.Modules.Catalog\TicketRush.Modules.Catalog.csproj" />

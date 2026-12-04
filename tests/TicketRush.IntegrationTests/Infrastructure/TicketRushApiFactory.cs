@@ -1,3 +1,5 @@
+using System.Globalization;
+
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
@@ -6,15 +8,25 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Time.Testing;
 
+using Serilog.Core;
+
 namespace TicketRush.IntegrationTests.Infrastructure;
 
 /// <summary>
 /// Runs the real Api in memory against the test container. Each test gets its own factory (see
 /// <see cref="IntegrationTest"/>), so each test also gets its own <see cref="TimeProvider"/> clock.
 /// </summary>
-public sealed class TicketRushApiFactory(string connectionString) : WebApplicationFactory<Program>
+/// <param name="settings">Extra configuration, applied last. A <c>null</c> value removes a setting (to test missing config).</param>
+public sealed class TicketRushApiFactory(string connectionString, IReadOnlyDictionary<string, string?>? settings = null)
+    : WebApplicationFactory<Program>
 {
     public const string EnvironmentName = "Testing";
+
+    /// <summary>The port public traffic arrives on (what the load balancer forwards to).</summary>
+    public const int PublicPort = 8080;
+
+    /// <summary>The internal port the health probes answer on (HealthEndpoints:ManagementPort).</summary>
+    public const int ManagementPort = 8081;
 
     /// <summary>Fixed start time, so tests are deterministic. Move it with <c>TimeProvider.Advance(...)</c>.</summary>
     public static readonly DateTimeOffset StartTime = new(2026, 1, 1, 9, 0, 0, TimeSpan.Zero);
@@ -23,6 +35,17 @@ public sealed class TicketRushApiFactory(string connectionString) : WebApplicati
 
     /// <summary>Every DbContext the Api registers. Filled in when the host is built (first use of Services or CreateClient).</summary>
     public IReadOnlyList<Type> DbContextTypes { get; private set; } = [];
+
+    /// <summary>Every log event the Api writes, after PII masking.</summary>
+    public InMemoryLogSink Logs { get; } = new();
+
+    /// <summary>A client whose requests arrive on the management port, where /health and /alive answer.</summary>
+    public HttpClient CreateManagementClient()
+    {
+        HttpClient client = CreateClient();
+        client.DefaultRequestHeaders.Add(TestPipelineStartupFilter.LocalPortHeader, ManagementPort.ToString(CultureInfo.InvariantCulture));
+        return client;
+    }
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
@@ -41,11 +64,22 @@ public sealed class TicketRushApiFactory(string connectionString) : WebApplicati
         // Seq isn't running in tests; its health check would make /health report Unhealthy.
         builder.UseSetting("Aspire:Seq:DisableHealthChecks", "true");
 
+        // "Testing" is not Development, so the Api serves the probes only on this port, as in production.
+        builder.UseSetting("HealthEndpoints:ManagementPort", ManagementPort.ToString(CultureInfo.InvariantCulture));
+
+        foreach ((string key, string? value) in settings ?? new Dictionary<string, string?>())
+        {
+            builder.UseSetting(key, value);
+        }
+
         // ConfigureTestServices runs after Program.cs registered its services, so it can replace them.
         builder.ConfigureTestServices(services =>
         {
             services.RemoveAll<TimeProvider>();
             services.AddSingleton<TimeProvider>(TimeProvider);
+
+            services.AddSingleton<ILogEventSink>(Logs);
+            services.AddSingleton<IStartupFilter, TestPipelineStartupFilter>();
 
             DbContextTypes = services
                 .Select(descriptor => descriptor.ServiceType)

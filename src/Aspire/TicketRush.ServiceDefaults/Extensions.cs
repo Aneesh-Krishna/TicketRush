@@ -1,8 +1,10 @@
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
-using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 using Microsoft.Extensions.ServiceDiscovery;
 
 using OpenTelemetry;
@@ -47,11 +49,9 @@ public static class Extensions
 
     public static TBuilder ConfigureOpenTelemetry<TBuilder>(this TBuilder builder) where TBuilder : IHostApplicationBuilder
     {
-        builder.Logging.AddOpenTelemetry(logging =>
-        {
-            logging.IncludeFormattedMessage = true;
-            logging.IncludeScopes = true;
-        });
+        // Logs are NOT exported from here. The Api uses Serilog as its one logging pipeline and Serilog exports
+        // them over OTLP itself (ADR 0004). Adding the OpenTelemetry logger provider as well would send every
+        // log line twice. This SDK carries metrics and traces only.
 
         builder.Services.AddOpenTelemetry()
             .WithMetrics(metrics =>
@@ -104,26 +104,78 @@ public static class Extensions
             // Add a default liveness check to ensure app is responsive
             .AddCheck("self", () => HealthCheckResult.Healthy(), ["live"]);
 
+        bool isDevelopment = builder.Environment.IsDevelopment();
+
+        builder.Services.AddOptions<HealthEndpointsOptions>()
+            .BindConfiguration(HealthEndpointsOptions.SectionName)
+            .ValidateDataAnnotations()
+            .Validate(
+                options => isDevelopment || options.ManagementPort is not null,
+                $"{HealthEndpointsOptions.SectionName}:{nameof(HealthEndpointsOptions.ManagementPort)} is required outside Development.")
+            .ValidateOnStart();
+
         return builder;
     }
 
+    /// <summary>
+    /// /alive = liveness: only the "self" check. If it fails, the orchestrator restarts the process.
+    /// /health = readiness: every check, including Postgres (added by Aspire.Npgsql). If it fails, the load
+    /// balancer stops sending traffic but the process is not restarted.
+    /// Development: open on every port, so the Aspire dashboard and you can hit them.
+    /// Everywhere else: answered only on <see cref="HealthEndpointsOptions.ManagementPort"/>, an internal port that
+    /// the load balancer does not expose; any other port gets 404. Anonymous (probes have no token) and the body
+    /// is only "Healthy"/"Degraded"/"Unhealthy", never which dependency failed. See ADR 0004.
+    /// </summary>
     public static WebApplication MapDefaultEndpoints(this WebApplication app)
     {
-        // Adding health checks endpoints to applications in non-development environments has security implications.
-        // See https://aka.ms/aspire/healthchecks for details before enabling these endpoints in non-development environments.
-        // "Testing" is the environment the integration tests run in (TicketRushApiFactory); never used in production.
-        if (app.Environment.IsDevelopment() || app.Environment.IsEnvironment("Testing"))
-        {
-            // All health checks must pass for app to be considered ready to accept traffic after starting
-            app.MapHealthChecks(HealthEndpointPath);
+        HealthEndpointsOptions options = app.Services.GetRequiredService<IOptions<HealthEndpointsOptions>>().Value;
 
-            // Only health checks tagged with the "live" tag must pass for app to be considered alive
-            app.MapHealthChecks(AlivenessEndpointPath, new HealthCheckOptions
+        // All health checks must pass for app to be considered ready to accept traffic after starting
+        IEndpointConventionBuilder health = app.MapHealthChecks(HealthEndpointPath);
+
+        // Only health checks tagged with the "live" tag must pass for app to be considered alive
+        IEndpointConventionBuilder alive = app.MapHealthChecks(AlivenessEndpointPath, new HealthCheckOptions
+        {
+            Predicate = r => r.Tags.Contains("live")
+        });
+
+        foreach (IEndpointConventionBuilder probe in new[] { health, alive })
+        {
+            probe.AllowAnonymous().DisableHttpMetrics();
+
+            if (!app.Environment.IsDevelopment())
             {
-                Predicate = r => r.Tags.Contains("live")
-            });
+                probe.RequireLocalPort(options.ManagementPort!.Value);
+            }
         }
 
         return app;
+    }
+
+    /// <summary>
+    /// Only answers when the connection arrived on <paramref name="port"/>; otherwise 404, as if the endpoint did
+    /// not exist. Checks the socket's local port, not the Host header: RequireHost("*:port") would trust a header
+    /// the client controls, so anyone could reach the endpoint on the public port by sending "Host: x:port".
+    /// </summary>
+    public static TBuilder RequireLocalPort<TBuilder>(this TBuilder builder, int port) where TBuilder : IEndpointConventionBuilder
+    {
+        builder.Add(endpoint =>
+        {
+            RequestDelegate inner = endpoint.RequestDelegate
+                ?? throw new InvalidOperationException($"Endpoint '{endpoint.DisplayName}' has no request delegate.");
+
+            endpoint.RequestDelegate = context =>
+            {
+                if (context.Connection.LocalPort == port)
+                {
+                    return inner(context);
+                }
+
+                context.Response.StatusCode = StatusCodes.Status404NotFound;
+                return Task.CompletedTask;
+            };
+        });
+
+        return builder;
     }
 }

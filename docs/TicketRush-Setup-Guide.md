@@ -762,9 +762,10 @@ Click the `api` endpoint URL in the dashboard and try these paths (the port come
 |---|---|
 | `/alive` | `200 Healthy` |
 | `/health` | `200 Healthy`. This includes the Postgres connection check, so it proves the connection string wiring works |
-| `/api/identity/ping` | `{"module":"identity"}` |
-| `/api/catalog/ping` | `{"module":"catalog"}` |
+| `/api/v1/identity/ping` | `{"module":"identity"}` (Phase 1 added versioning: before that it was `/api/identity/ping`) |
+| `/api/v1/catalog/ping` | `{"module":"catalog"}` |
 | `/openapi/v1.json` | The OpenAPI document |
+| `/scalar` | The Scalar API reference (Development only) |
 
 Check the Postgres setup. In the dashboard, open `postgres` → **Console**, or use Docker (`docker ps` shows the exact container name, `postgres-<hash>`):
 
@@ -780,7 +781,7 @@ SELECT extname FROM pg_extension;       -- pg_stat_statements, pg_trgm, plpgsql,
 
 Other UIs, all linked from the dashboard:
 
-- **Traces / Structured logs / Metrics** tabs: call `/api/catalog/ping` a few times and find the request trace.
+- **Traces / Structured logs / Metrics** tabs: call `/api/v1/catalog/ping` a few times and find the request trace.
 - **Seq**: the same logs, searchable. This is where the slow-SQL warnings from Phase 1 will show up.
 - **RabbitMQ management**: username `guest`; the password is shown on the `rabbitmq` resource's details in the dashboard.
 
