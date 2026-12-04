@@ -635,13 +635,13 @@ Each phase lists tasks, a hard "Done when", the questions you can answer afterwa
 
 Step-by-step instructions with the reasoning behind each step: [TicketRush-Setup-Guide.md](TicketRush-Setup-Guide.md).
 
-- [ ] Repo layout: `src/Aspire/*` (AppHost, ServiceDefaults), `src/Api` (the one host), `src/BuildingBlocks` (plumbing only), `src/Modules/<Module>/` (module + `.Contracts`), `tests/*`, `docs/adr`, `docs/architecture`, `docs/perf`, `docs/journal`, `load-tests/` (later: `src/Services/*`, `deploy/` for Dockerfiles, Helm and Terraform)
-- [ ] `global.json`, `Directory.Build.props` (nullable, warnings as errors, `AnalysisLevel` latest, code style enforced in build), Central Package Management, `.editorconfig`
-- [ ] Identity and Catalog modules with `AddXModule()` / `MapXModule()` entry points
-- [ ] Aspire AppHost with Postgres 17 (pgvector image, `pg_stat_statements` + `auto_explain` preloaded), Redis, RabbitMQ (management UI), Seq
-- [ ] Architecture tests: no module references another module's internals; Contracts don't depend on ASP.NET Core
+- [x] Repo layout: `src/Aspire/*` (AppHost, ServiceDefaults), `src/Api` (the one host), `src/BuildingBlocks` (plumbing only), `src/Modules/<Module>/` (module + `.Contracts`), `tests/*`, `docs/adr`, `docs/architecture`, `docs/perf`, `docs/journal`, `load-tests/` (later: `src/Services/*`, `deploy/` for Dockerfiles, Helm and Terraform)
+- [x] `global.json`, `Directory.Build.props` (nullable, warnings as errors, `AnalysisLevel` latest, code style enforced in build), Central Package Management, `.editorconfig`
+- [x] Identity and Catalog modules with `AddXModule()` / `MapXModule()` entry points
+- [x] Aspire AppHost with Postgres 17 (pgvector image, `pg_stat_statements` + `auto_explain` preloaded), Redis, RabbitMQ (management UI), Seq
+- [x] Architecture tests: no module references another module's internals; Contracts don't depend on ASP.NET Core
 - [ ] GitHub Actions: restore, format check, build (Release), test
-- [ ] ADR-0001: modular monolith first; ADR-0002: vertical slices vs Clean Architecture; ADR-0003: dependency licensing
+- [x] ADR-0001: modular monolith first; ADR-0002: vertical slices vs Clean Architecture; ADR-0003: dependency licensing
 
 **Done when:** a fresh clone runs with one command, CI is green, and three ADRs are written.
 
