@@ -640,7 +640,7 @@ Step-by-step instructions with the reasoning behind each step: [TicketRush-Setup
 - [x] Identity and Catalog modules with `AddXModule()` / `MapXModule()` entry points
 - [x] Aspire AppHost with Postgres 17 (pgvector image, `pg_stat_statements` + `auto_explain` preloaded), Redis, RabbitMQ (management UI), Seq
 - [x] Architecture tests: no module references another module's internals; Contracts don't depend on ASP.NET Core
-- [ ] GitHub Actions: restore, format check, build (Release), test
+- [x] GitHub Actions: restore, format check, build (Release), test
 - [x] ADR-0001: modular monolith first; ADR-0002: vertical slices vs Clean Architecture; ADR-0003: dependency licensing
 
 **Done when:** a fresh clone runs with one command, CI is green, and three ADRs are written.
