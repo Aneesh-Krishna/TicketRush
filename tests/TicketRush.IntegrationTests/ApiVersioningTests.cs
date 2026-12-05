@@ -34,7 +34,7 @@ public sealed class ApiVersioningTests(PostgresFixture postgres) : IntegrationTe
     // URL-segment versioning: an unknown version or a missing one is a route that doesn't exist. Since the security
     // baseline, the authorization fallback policy covers unmatched requests too, so an anonymous caller gets 401
     // (it can't tell a missing route from a protected one); a signed-in caller would get the 404.
-    // Phase 1 (JWT): add signed-in variants of these two tests that expect 404 problem details.
+    // The signed-in variants (404) are in AccessTokenTests.
     [Fact]
     public async Task Unsupported_version_returns_401_problem_details_to_anonymous_caller()
     {

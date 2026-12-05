@@ -24,7 +24,7 @@ public sealed class BootstrapAdminTests(PostgresFixture postgres) : IdentityTest
         await RunSeedersAsync(AdminEmail, AdminPassword);
 
         (await AdminEmailsAsync()).ShouldBe([AdminEmail]);
-        (await StatusOf(LoginAsync(AdminEmail, AdminPassword))).ShouldBe(HttpStatusCode.NoContent);
+        (await StatusOf(LoginAsync(AdminEmail, AdminPassword))).ShouldBe(HttpStatusCode.OK);
         (await AuditCountAsync("identity.admin_bootstrapped", AuditOutcome.Success)).ShouldBe(1);
     }
 
@@ -67,7 +67,7 @@ public sealed class BootstrapAdminTests(PostgresFixture postgres) : IdentityTest
         await RunSeedersAsync(AdminEmail, AdminPassword);
 
         (await AdminEmailsAsync()).ShouldBe([AdminEmail]);
-        (await StatusOf(LoginAsync(AdminEmail, Password))).ShouldBe(HttpStatusCode.NoContent);
+        (await StatusOf(LoginAsync(AdminEmail, Password))).ShouldBe(HttpStatusCode.OK);
     }
 
     [Fact]

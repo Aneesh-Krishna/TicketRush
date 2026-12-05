@@ -32,6 +32,23 @@ public sealed class EndpointInventoryTests(PostgresFixture postgres) : Integrati
     }
 
     [Fact]
+    public void Every_module_endpoint_runs_the_cookie_antiforgery_filter()
+    {
+        // MapModuleGroup adds the filter to every module group. This fails if an endpoint is mapped some other way,
+        // which would let a cookie-authenticated POST through without an antiforgery token.
+        Endpoint[] moduleEndpoints = Factory.GetEndpoints()
+            .Where(e => e.RoutePattern().StartsWith("/api/", StringComparison.Ordinal))
+            .ToArray();
+
+        moduleEndpoints.ShouldNotBeEmpty();
+        string[] unprotected = moduleEndpoints
+            .Where(e => e.Metadata.GetMetadata<TicketRush.BuildingBlocks.Http.CookieAntiforgeryMetadata>() is null)
+            .Select(e => e.RoutePattern())
+            .ToArray();
+        unprotected.ShouldBeEmpty("Map module endpoints inside MapModuleGroup, which adds CookieAntiforgeryFilter.");
+    }
+
+    [Fact]
     public void Inventory_covers_module_and_probe_endpoints()
     {
         // Guards against the test passing vacuously because it looked at the wrong data source.

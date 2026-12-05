@@ -68,7 +68,7 @@ Option 3. Concretely:
   `MapIdentityApi`. Lockout and token expiry are tested in milliseconds with the fake clock.
 - Harder: we own six endpoints, their validation and their tests, plus two small overrides of Identity classes that
   must be re-checked when Identity is upgraded (their logic mirrors Identity 10's).
-- Login currently answers **204** on success: it proves the credentials but issues nothing until Step 8.
+- Login answered **204** until Step 8; it now returns an access token and a refresh token (ADR-0008).
 - Identity's own queries go through its stores, so they can't carry our `TagWith("<Module>.<Feature>")` tags.
 - Data Protection keys use the default per-machine key ring. With several instances (Phase 4) a token issued by one
   instance fails on another until the key ring is shared and persisted.

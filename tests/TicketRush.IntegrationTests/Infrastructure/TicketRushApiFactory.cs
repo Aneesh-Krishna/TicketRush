@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Security.Cryptography;
 
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -34,6 +35,19 @@ public sealed class TicketRushApiFactory(string connectionString, IReadOnlyDicti
 
     /// <summary>Fixed start time, so tests are deterministic. Move it with <c>TimeProvider.Advance(...)</c>.</summary>
     public static readonly DateTimeOffset StartTime = new(2026, 1, 1, 9, 0, 0, TimeSpan.Zero);
+
+    /// <summary>The access tokens' iss and aud in tests.</summary>
+    public const string JwtIssuer = "https://ticketrush.test/identity";
+    public const string JwtAudience = "ticketrush-api-test";
+
+    /// <summary>
+    /// The ES256 signing key (EC P-256 private key, PEM), new for every test run so no key is ever committed. Tests
+    /// use it to forge tokens the Api must accept or refuse.
+    /// </summary>
+    public static string JwtSigningKeyPem { get; } = NewSigningKeyPem();
+
+    /// <summary>The OTP HMAC pepper (32 random bytes, Base64), new for every test run.</summary>
+    public static string OtpPepper { get; } = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32));
 
     public FakeTimeProvider TimeProvider { get; } = new(StartTime);
 
@@ -74,6 +88,14 @@ public sealed class TicketRushApiFactory(string connectionString, IReadOnlyDicti
             // Where account-email links point (the web app). Tests read userId and token from these links.
             ["Identity:Links:AppBaseUrl"] = AllowedOrigin,
 
+            // Access tokens: a throwaway key, and an issuer/audience different from appsettings.json's.
+            ["Identity:Jwt:SigningKey"] = JwtSigningKeyPem,
+            ["Identity:Jwt:Issuer"] = JwtIssuer,
+            ["Identity:Jwt:Audience"] = JwtAudience,
+
+            // OTP hashes: a throwaway pepper, new every run.
+            ["Identity:Otp:Pepper"] = OtpPepper,
+
             // Seq isn't running in tests; its health check would make /health report Unhealthy.
             ["Aspire:Seq:DisableHealthChecks"] = "true",
 
@@ -108,5 +130,11 @@ public sealed class TicketRushApiFactory(string connectionString, IReadOnlyDicti
             services.AddSingleton<IEmailSender>(Emails);
             services.AddSingleton<IStartupFilter, TestPipelineStartupFilter>();
         });
+    }
+
+    private static string NewSigningKeyPem()
+    {
+        using ECDsa key = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+        return key.ExportPkcs8PrivateKeyPem();
     }
 }

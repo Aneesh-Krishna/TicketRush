@@ -1,5 +1,6 @@
 using FluentValidation;
 
+using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Identity;
@@ -7,19 +8,28 @@ using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Options;
 
 using TicketRush.BuildingBlocks.Http;
 using TicketRush.BuildingBlocks.Persistence;
 using TicketRush.Modules.Identity.Accounts;
 using TicketRush.Modules.Identity.Contracts;
 using TicketRush.Modules.Identity.Data;
+using TicketRush.Modules.Identity.Features.Antiforgery;
+using TicketRush.Modules.Identity.Features.ChangePassword;
 using TicketRush.Modules.Identity.Features.ConfirmEmail;
 using TicketRush.Modules.Identity.Features.ForgotPassword;
 using TicketRush.Modules.Identity.Features.Login;
+using TicketRush.Modules.Identity.Features.Logout;
+using TicketRush.Modules.Identity.Features.Refresh;
 using TicketRush.Modules.Identity.Features.Register;
+using TicketRush.Modules.Identity.Features.RequestOtp;
 using TicketRush.Modules.Identity.Features.ResendConfirmation;
 using TicketRush.Modules.Identity.Features.ResetPassword;
+using TicketRush.Modules.Identity.Features.VerifyOtp;
+using TicketRush.Modules.Identity.Otp;
 using TicketRush.Modules.Identity.Seeding;
+using TicketRush.Modules.Identity.Tokens;
 
 namespace TicketRush.Modules.Identity;
 
@@ -30,7 +40,8 @@ public static class IdentityModule
 
     /// <summary>
     /// Everything the Api needs: Identity (users, roles, lockout, tokens), the account slices, the links in account
-    /// emails and the Organizer/Admin policies. Needs <c>AddAuditLog()</c> and <c>AddEmail()</c> from the host.
+    /// emails, JWT issuing and the JWT bearer authentication scheme, and the Organizer/Admin policies. Needs
+    /// <c>AddAuditLog()</c> and <c>AddEmail()</c> from the host, which also picks the default authentication scheme.
     /// </summary>
     public static IServiceCollection AddIdentityModule(this IServiceCollection services, IConfiguration configuration)
     {
@@ -51,6 +62,9 @@ public static class IdentityModule
             .ValidateOnStart();
         services.AddSingleton<AccountEmails>();
 
+        services.AddJwtTokens();
+        services.AddOtp();
+
         services.AddAuthorizationBuilder()
             .AddPolicy(AppPolicies.Organizer, policy => policy
                 .RequireAuthenticatedUser()
@@ -66,6 +80,11 @@ public static class IdentityModule
         services.AddScoped<LoginHandler>();
         services.AddScoped<ForgotPasswordHandler>();
         services.AddScoped<ResetPasswordHandler>();
+        services.AddScoped<RefreshHandler>();
+        services.AddScoped<LogoutHandler>();
+        services.AddScoped<ChangePasswordHandler>();
+        services.AddScoped<RequestOtpHandler>();
+        services.AddScoped<VerifyOtpHandler>();
 
         return services;
     }
@@ -152,6 +171,49 @@ public static class IdentityModule
         return services;
     }
 
+    /// <summary>
+    /// Access tokens (ES256 JWTs) and refresh tokens, and the "Bearer" authentication scheme that checks them.
+    /// The signing key comes from configuration ("Identity:Jwt:SigningKey", a secret) and is checked at startup.
+    /// </summary>
+    private static IServiceCollection AddJwtTokens(this IServiceCollection services)
+    {
+        services.AddOptions<JwtOptions>()
+            .BindConfiguration(JwtOptions.SectionName)
+            .ValidateDataAnnotations()
+            .ValidateOnStart();
+        services.AddSingleton<IValidateOptions<JwtOptions>, JwtOptionsValidator>();
+
+        services.AddSingleton<JwtSigningKeys>();
+        services.AddSingleton<AccessTokenIssuer>();
+        services.AddScoped<SessionTokens>();
+        services.AddSingleton<TokenCookies>();
+
+        // The handler itself; its options (keys, algorithms, issuer, audience, clock) come from JwtBearerSetup.
+        services.AddAuthentication().AddJwtBearer();
+        services.AddSingleton<IConfigureOptions<JwtBearerOptions>, JwtBearerSetup>();
+
+        return services;
+    }
+
+    /// <summary>
+    /// One-time sign-in codes: the HMAC pepper (a secret, checked at startup), the hasher and the per-email limiter.
+    /// </summary>
+    private static IServiceCollection AddOtp(this IServiceCollection services)
+    {
+        services.AddOptions<OtpOptions>()
+            .BindConfiguration(OtpOptions.SectionName)
+            .ValidateDataAnnotations()
+            .ValidateOnStart();
+        services.AddSingleton<IValidateOptions<OtpOptions>, OtpOptionsValidator>();
+
+        // OtpOptionsValidator already ran (ValidateOnStart), so the pepper decodes.
+        services.AddSingleton(provider =>
+            new OtpCodeHasher(OtpOptions.DecodePepper(provider.GetRequiredService<IOptions<OtpOptions>>().Value.Pepper)!));
+        services.AddSingleton<OtpEmailRateLimiter>();
+
+        return services;
+    }
+
     public static IEndpointRouteBuilder MapIdentityModule(this IEndpointRouteBuilder endpoints)
     {
         // /api/v1/identity/...
@@ -168,6 +230,12 @@ public static class IdentityModule
         group.MapLogin();
         group.MapForgotPassword();
         group.MapResetPassword();
+        group.MapRefresh();
+        group.MapLogout();
+        group.MapChangePassword();
+        group.MapAntiforgery();
+        group.MapRequestOtp();
+        group.MapVerifyOtp();
 
         return endpoints;
     }

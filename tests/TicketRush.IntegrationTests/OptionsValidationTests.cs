@@ -1,3 +1,5 @@
+using System.Security.Cryptography;
+
 using Microsoft.Extensions.Options;
 
 using TicketRush.IntegrationTests.Infrastructure;
@@ -102,5 +104,129 @@ public sealed class OptionsValidationTests(PostgresFixture postgres)
         OptionsValidationException error = Should.Throw<OptionsValidationException>(() => factory.CreateClient());
 
         error.Message.ShouldContain(key.Split(':')[1]);
+    }
+
+    [Fact]
+    public async Task Missing_jwt_signing_key_fails_at_startup()
+    {
+        await using TicketRushApiFactory factory = new(postgres.ConnectionString, new Dictionary<string, string?>
+        {
+            ["Identity:Jwt:SigningKey"] = null,
+        });
+
+        OptionsValidationException error = Should.Throw<OptionsValidationException>(() => factory.CreateClient());
+
+        error.Message.ShouldContain("Identity:Jwt:SigningKey is required");
+    }
+
+    [Theory]
+    [InlineData(null)]                              // missing
+    [InlineData("not base64 at all!")]              // not Base64
+    [InlineData("c2hvcnQtcGVwcGVy")]                 // valid Base64, but 12 bytes (< 32)
+    public async Task Missing_or_weak_otp_pepper_fails_at_startup_without_echoing_it(string? pepper)
+    {
+        await using TicketRushApiFactory factory = new(postgres.ConnectionString, new Dictionary<string, string?>
+        {
+            ["Identity:Otp:Pepper"] = pepper,
+        });
+
+        OptionsValidationException error = Should.Throw<OptionsValidationException>(() => factory.CreateClient());
+
+        error.Message.ShouldContain("Identity:Otp:Pepper is required");
+        if (pepper is not null)
+        {
+            error.Message.ShouldNotContain(pepper);
+        }
+    }
+
+    [Fact]
+    public async Task Jwt_signing_key_that_is_not_pem_fails_at_startup()
+    {
+        await using TicketRushApiFactory factory = new(postgres.ConnectionString, new Dictionary<string, string?>
+        {
+            ["Identity:Jwt:SigningKey"] = "super-secret-signing-key",
+        });
+
+        OptionsValidationException error = Should.Throw<OptionsValidationException>(() => factory.CreateClient());
+
+        error.Message.ShouldContain("is not a PEM-encoded EC private key");
+        error.Message.ShouldNotContain("super-secret-signing-key");
+    }
+
+    [Fact]
+    public async Task Jwt_signing_key_on_another_curve_fails_at_startup()
+    {
+        using ECDsa p384 = ECDsa.Create(ECCurve.NamedCurves.nistP384);
+
+        await using TicketRushApiFactory factory = new(postgres.ConnectionString, new Dictionary<string, string?>
+        {
+            ["Identity:Jwt:SigningKey"] = p384.ExportPkcs8PrivateKeyPem(),
+        });
+
+        OptionsValidationException error = Should.Throw<OptionsValidationException>(() => factory.CreateClient());
+
+        error.Message.ShouldContain("must be on the P-256 curve");
+    }
+
+    [Fact]
+    public async Task Jwt_signing_key_that_is_only_a_public_key_fails_at_startup()
+    {
+        using ECDsa key = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+
+        await using TicketRushApiFactory factory = new(postgres.ConnectionString, new Dictionary<string, string?>
+        {
+            ["Identity:Jwt:SigningKey"] = key.ExportSubjectPublicKeyInfoPem(),
+        });
+
+        OptionsValidationException error = Should.Throw<OptionsValidationException>(() => factory.CreateClient());
+
+        error.Message.ShouldContain("is a public key");
+    }
+
+    [Fact]
+    public async Task Jwt_signing_key_that_is_rsa_fails_at_startup()
+    {
+        using RSA rsa = RSA.Create(2048);
+
+        await using TicketRushApiFactory factory = new(postgres.ConnectionString, new Dictionary<string, string?>
+        {
+            ["Identity:Jwt:SigningKey"] = rsa.ExportPkcs8PrivateKeyPem(),
+        });
+
+        OptionsValidationException error = Should.Throw<OptionsValidationException>(() => factory.CreateClient());
+
+        error.Message.ShouldContain("is not a PEM-encoded EC private key");
+    }
+
+    [Theory]
+    [InlineData("Identity:Jwt:Issuer")]
+    [InlineData("Identity:Jwt:Audience")]
+    public async Task Missing_jwt_issuer_or_audience_fails_at_startup(string setting)
+    {
+        // appsettings.json sets both, so blank them rather than remove them.
+        await using TicketRushApiFactory factory = new(postgres.ConnectionString, new Dictionary<string, string?>
+        {
+            [setting] = "",
+        });
+
+        OptionsValidationException error = Should.Throw<OptionsValidationException>(() => factory.CreateClient());
+
+        error.Message.ShouldContain(setting.Split(':')[^1]);
+    }
+
+    [Theory]
+    [InlineData("Identity:Jwt:AccessTokenLifetime", "00:00:30")]
+    [InlineData("Identity:Jwt:AccessTokenLifetime", "02:00:00")]
+    [InlineData("Identity:Jwt:RefreshTokenLifetime", "00:30:00")]
+    public async Task Out_of_range_jwt_lifetime_fails_at_startup(string setting, string value)
+    {
+        await using TicketRushApiFactory factory = new(postgres.ConnectionString, new Dictionary<string, string?>
+        {
+            [setting] = value,
+        });
+
+        OptionsValidationException error = Should.Throw<OptionsValidationException>(() => factory.CreateClient());
+
+        error.Message.ShouldContain(setting.Split(':')[^1]);
     }
 }

@@ -1,8 +1,5 @@
-using System.Text.Encodings.Web;
-
-using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
-using Microsoft.Extensions.Options;
 
 namespace TicketRush.Api.Infrastructure.Security;
 
@@ -18,10 +15,9 @@ internal static class AuthorizationSetup
     /// </summary>
     public static IServiceCollection AddTicketRushAuthorization(this IServiceCollection services)
     {
-        // Phase 1 replaces this with JWT bearer (Identity module). Until then nobody can sign in: every request
-        // is anonymous, so protected endpoints answer 401. The scheme exists only so a challenge has a handler.
-        services.AddAuthentication(PlaceholderAuthenticationHandler.SchemeName)
-            .AddScheme<AuthenticationSchemeOptions, PlaceholderAuthenticationHandler>(PlaceholderAuthenticationHandler.SchemeName, configureOptions: null);
+        // Callers authenticate with a bearer JWT. The Identity module registers the handler and its validation rules
+        // (AddIdentityModule); this only makes it the default, so authentication and 401 challenges use it.
+        services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme);
 
         services.AddAuthorizationBuilder()
             .SetFallbackPolicy(new AuthorizationPolicyBuilder()
@@ -30,18 +26,4 @@ internal static class AuthorizationSetup
 
         return services;
     }
-}
-
-/// <summary>
-/// Stand-in until JWT bearer arrives in Phase 1: authenticates nobody (NoResult), answers a challenge with 401
-/// and a forbid with 403, like a real scheme would.
-/// </summary>
-internal sealed class PlaceholderAuthenticationHandler(
-    IOptionsMonitor<AuthenticationSchemeOptions> options,
-    ILoggerFactory logger,
-    UrlEncoder encoder) : AuthenticationHandler<AuthenticationSchemeOptions>(options, logger, encoder)
-{
-    public const string SchemeName = "Placeholder";
-
-    protected override Task<AuthenticateResult> HandleAuthenticateAsync() => Task.FromResult(AuthenticateResult.NoResult());
 }

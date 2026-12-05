@@ -46,6 +46,11 @@
     <PackageVersion Include="Microsoft.AspNetCore.Identity.EntityFrameworkCore" Version="10.0.15" />
   </ItemGroup>
 
+  <ItemGroup Label="Auth">
+    <!-- JWT bearer validation; brings Microsoft.IdentityModel.JsonWebTokens, which also signs the tokens. Same 10.0.x patch as ASP.NET Core. -->
+    <PackageVersion Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="10.0.15" />
+  </ItemGroup>
+
   <ItemGroup Label="Email">
     <!-- SMTP client (MIT). System.Net.Mail.SmtpClient is marked "not recommended for new development" by Microsoft. -->
     <PackageVersion Include="MailKit" Version="5.0.0" />

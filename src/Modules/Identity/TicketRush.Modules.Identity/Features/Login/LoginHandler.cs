@@ -4,17 +4,18 @@ using TicketRush.BuildingBlocks.Auditing;
 using TicketRush.BuildingBlocks.Results;
 using TicketRush.Modules.Identity.Accounts;
 using TicketRush.Modules.Identity.Data;
+using TicketRush.Modules.Identity.Tokens;
 
 namespace TicketRush.Modules.Identity.Features.Login;
 
 /// <summary>
 /// Checks an email and password. Every failure returns the same <see cref="AccountErrors.InvalidCredentials"/>,
 /// and every attempt is audited. Lockout: 5 wrong passwords in a row lock the account for 15 minutes (IdentityModule).
-/// Step 8 adds the access and refresh tokens on success; until then success is a bare 204.
+/// Success starts a new session: a 10-minute access token and the first refresh token of a new family.
 /// </summary>
-internal sealed class LoginHandler(AppUserManager users, PasswordTimingEqualizer timing, AccountAudit audit)
+internal sealed class LoginHandler(AppUserManager users, PasswordTimingEqualizer timing, AccountAudit audit, SessionTokens sessions)
 {
-    public async Task<Result> HandleAsync(LoginRequest request, IPAddress? ipAddress, CancellationToken cancellationToken)
+    public async Task<Result<AuthTokensResponse>> HandleAsync(LoginRequest request, IPAddress? ipAddress, CancellationToken cancellationToken)
     {
         AppUser? user = await users.FindByEmailAsync(request.Email);
         if (user is null)
@@ -55,7 +56,8 @@ internal sealed class LoginHandler(AppUserManager users, PasswordTimingEqualizer
 
         // "5 in a row": a successful login starts the count again.
         await users.ResetAccessFailedCountAsync(user);
+        AuthTokensResponse tokens = await sessions.StartSessionAsync(user, cancellationToken);
         await audit.WriteAsync(IdentityAuditActions.Login, AuditOutcome.Success, actor: user.Id, user.Id, ipAddress, cancellationToken);
-        return Result.Success();
+        return tokens;
     }
 }

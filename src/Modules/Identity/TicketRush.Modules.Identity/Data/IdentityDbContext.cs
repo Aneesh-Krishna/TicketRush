@@ -15,6 +15,10 @@ internal sealed class IdentityDbContext(DbContextOptions<IdentityDbContext> opti
 {
     public const string Schema = "identity";
 
+    public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
+
+    public DbSet<OtpCode> OtpCodes => Set<OtpCode>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         // Identity's tables, keys and indexes first; everything below adjusts them.

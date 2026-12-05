@@ -58,6 +58,22 @@ public sealed class RateLimitingTests(PostgresFixture postgres) : IntegrationTes
     }
 
     [Fact]
+    public async Task Otp_request_is_limited_per_client_ip()
+    {
+        int limit = Factory.Services.GetRequiredService<IOptions<RateLimitingOptions>>().Value.AuthPermitLimit;
+        using HttpClient client = Factory.CreateClient();
+
+        // A different email every time, so only the per-IP limit can be what stops the last request.
+        for (int i = 0; i < limit; i++)
+        {
+            (await RequestOtpAsync(client, ClientA, $"user{i}@example.com")).ShouldBe(HttpStatusCode.Accepted);
+        }
+
+        (await RequestOtpAsync(client, ClientA, "another@example.com")).ShouldBe(HttpStatusCode.TooManyRequests);
+        (await RequestOtpAsync(client, ClientB, "another@example.com")).ShouldBe(HttpStatusCode.Accepted);
+    }
+
+    [Fact]
     public void Identity_endpoints_use_the_auth_policy()
     {
         Endpoint[] identity = Factory.GetEndpoints().Where(e => e.RoutePattern().Contains("/identity", StringComparison.Ordinal)).ToArray();
@@ -136,6 +152,17 @@ public sealed class RateLimitingTests(PostgresFixture postgres) : IntegrationTes
         using HttpRequestMessage request = new(HttpMethod.Get, new Uri(path, UriKind.Relative));
         request.Headers.Add(TestPipelineStartupFilter.RemoteIpHeader, clientIp);
         return await client.SendAsync(request, CancellationToken);
+    }
+
+    private async Task<HttpStatusCode> RequestOtpAsync(HttpClient client, string clientIp, string email)
+    {
+        using HttpRequestMessage request = new(HttpMethod.Post, new Uri("/api/v1/identity/otp/request", UriKind.Relative))
+        {
+            Content = JsonContent.Create(new { email }),
+        };
+        request.Headers.Add(TestPipelineStartupFilter.RemoteIpHeader, clientIp);
+        using HttpResponseMessage response = await client.SendAsync(request, CancellationToken);
+        return response.StatusCode;
     }
 
     private async Task<HttpStatusCode> LoginAsync(HttpClient client, string clientIp)

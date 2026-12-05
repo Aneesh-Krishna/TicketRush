@@ -13,6 +13,7 @@ internal sealed class AccountEmails(IOptions<AccountLinkOptions> links)
     public const string ConfirmEmailSubject = "Confirm your TicketRush email";
     public const string AlreadyRegisteredSubject = "You already have a TicketRush account";
     public const string ResetPasswordSubject = "Reset your TicketRush password";
+    public const string SignInCodeSubject = "Your TicketRush sign-in code";
 
     public EmailMessage ConfirmEmail(string to, Guid userId, string encodedToken) => new(
         to,
@@ -52,6 +53,23 @@ internal sealed class AccountEmails(IOptions<AccountLinkOptions> links)
         {Link("reset-password", userId, encodedToken)}
 
         If you didn't ask for this, ignore this email: your password has not changed.
+        """);
+
+    /// <summary>
+    /// The code only, no link: a link would be opened by mail scanners and previewers, and the point of a code is
+    /// that the person types it into the app where they started signing in.
+    /// </summary>
+    public static EmailMessage SignInCode(string to, string code) => new(
+        to,
+        SignInCodeSubject,
+        $"""
+        Your TicketRush sign-in code is:
+
+        {code}
+
+        It works once, for 5 minutes. Never share it: TicketRush will never ask you for it.
+
+        If you didn't try to sign in, ignore this email: nobody can sign in without the code.
         """);
 
     private string BaseUrl() => links.Value.AppBaseUrl!.ToString().TrimEnd('/');

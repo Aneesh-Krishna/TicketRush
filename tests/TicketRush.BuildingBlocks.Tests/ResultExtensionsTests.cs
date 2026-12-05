@@ -24,6 +24,17 @@ public sealed class ResultExtensionsTests
     }
 
     [Fact]
+    public void ToProblem_maps_too_many_requests_to_429_with_the_rfc_6585_type()
+    {
+        // 429 is defined in RFC 6585, not RFC 9110, so it has its own type link.
+        ProblemHttpResult problem = Error.TooManyRequests("module.slow_down", "Wait a minute.").ToProblem();
+
+        problem.StatusCode.ShouldBe(429);
+        problem.ProblemDetails.Title.ShouldBe("Too Many Requests");
+        problem.ProblemDetails.Type.ShouldBe("https://tools.ietf.org/html/rfc6585#section-4");
+    }
+
+    [Fact]
     public void ToProblem_puts_message_in_detail_and_code_in_extensions()
     {
         ProblemHttpResult problem = Error.Conflict("booking.seat_taken", "That seat is already held.").ToProblem();

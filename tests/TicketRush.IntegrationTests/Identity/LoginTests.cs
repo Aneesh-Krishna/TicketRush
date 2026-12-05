@@ -11,11 +11,11 @@ public sealed class LoginTests(PostgresFixture postgres) : IdentityTest(postgres
     private const string WrongPassword = "definitely not it";
 
     [Fact]
-    public async Task Login_confirmed_user_with_the_right_password_returns_204_and_audits_success()
+    public async Task Login_confirmed_user_with_the_right_password_returns_200_and_audits_success()
     {
         Guid userId = await RegisterConfirmedAsync(Email);
 
-        (await StatusOf(LoginAsync(Email))).ShouldBe(HttpStatusCode.NoContent);
+        (await StatusOf(LoginAsync(Email))).ShouldBe(HttpStatusCode.OK);
 
         (await AuditCountAsync("identity.login", AuditOutcome.Success, userId)).ShouldBe(1);
         (await ScalarAsync<string>("SELECT actor_id FROM audit.audit_log WHERE action = 'identity.login'")).ShouldBe(userId.ToString());
@@ -26,7 +26,7 @@ public sealed class LoginTests(PostgresFixture postgres) : IdentityTest(postgres
     {
         await RegisterConfirmedAsync(Email);
 
-        (await StatusOf(LoginAsync("LINUS@example.com"))).ShouldBe(HttpStatusCode.NoContent);
+        (await StatusOf(LoginAsync("LINUS@example.com"))).ShouldBe(HttpStatusCode.OK);
     }
 
     [Fact]
@@ -114,7 +114,7 @@ public sealed class LoginTests(PostgresFixture postgres) : IdentityTest(postgres
             (await StatusOf(LoginAsync(Email, WrongPassword))).ShouldBe(HttpStatusCode.Unauthorized);
         }
 
-        (await StatusOf(LoginAsync(Email))).ShouldBe(HttpStatusCode.NoContent);
+        (await StatusOf(LoginAsync(Email))).ShouldBe(HttpStatusCode.OK);
     }
 
     [Fact]
@@ -130,7 +130,7 @@ public sealed class LoginTests(PostgresFixture postgres) : IdentityTest(postgres
         (await StatusOf(LoginAsync(Email))).ShouldBe(HttpStatusCode.Unauthorized);
 
         Time.Advance(TimeSpan.FromSeconds(2));
-        (await StatusOf(LoginAsync(Email))).ShouldBe(HttpStatusCode.NoContent);
+        (await StatusOf(LoginAsync(Email))).ShouldBe(HttpStatusCode.OK);
     }
 
     [Fact]
@@ -143,14 +143,14 @@ public sealed class LoginTests(PostgresFixture postgres) : IdentityTest(postgres
             (await StatusOf(LoginAsync(Email, WrongPassword))).ShouldBe(HttpStatusCode.Unauthorized);
         }
 
-        (await StatusOf(LoginAsync(Email))).ShouldBe(HttpStatusCode.NoContent);
+        (await StatusOf(LoginAsync(Email))).ShouldBe(HttpStatusCode.OK);
 
         for (int attempt = 1; attempt <= 4; attempt++)
         {
             (await StatusOf(LoginAsync(Email, WrongPassword))).ShouldBe(HttpStatusCode.Unauthorized);
         }
 
-        (await StatusOf(LoginAsync(Email))).ShouldBe(HttpStatusCode.NoContent);
+        (await StatusOf(LoginAsync(Email))).ShouldBe(HttpStatusCode.OK);
     }
 
     [Theory]

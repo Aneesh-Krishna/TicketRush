@@ -17,4 +17,7 @@ public enum ErrorType
 
     /// <summary>The caller is authenticated but not allowed to do this (403).</summary>
     Forbidden,
+
+    /// <summary>The caller has made too many attempts; try again later (429).</summary>
+    TooManyRequests,
 }

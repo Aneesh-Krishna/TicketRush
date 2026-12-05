@@ -38,6 +38,9 @@ internal sealed class TestPipelineStartupFilter : IStartupFilter
     /// <summary>Endpoint with no authorization metadata, so the fallback policy applies. Returns 200 if allowed.</summary>
     public const string ProtectedPath = "/__test/protected";
 
+    /// <summary>Endpoint that requires the Admin policy. Returns 200 if allowed.</summary>
+    public const string AdminPath = "/__test/admin";
+
     /// <summary>The exception message. Tests check it is logged but never sent to the client.</summary>
     public const string ExceptionMessage = "Npgsql: password authentication failed for user 'ticketrush_admin' at 10.0.3.7";
 
@@ -59,6 +62,11 @@ internal sealed class TestPipelineStartupFilter : IStartupFilter
             new AllowAnonymousAttribute()),
 
         [ProtectedPath] = CreateEndpoint(ProtectedPath, context => context.Response.WriteAsync("secret", context.RequestAborted)),
+
+        [AdminPath] = CreateEndpoint(
+            AdminPath,
+            context => context.Response.WriteAsync("admin", context.RequestAborted),
+            new AuthorizeAttribute(TicketRush.Modules.Identity.Contracts.AppPolicies.Admin)),
     };
 
     public Action<IApplicationBuilder> Configure(Action<IApplicationBuilder> next) => app =>

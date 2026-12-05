@@ -18,6 +18,8 @@
   <ItemGroup>
     <!-- UserStore/RoleStore and the IdentityDbContext base class (users, roles, claims, logins, tokens). -->
     <PackageReference Include="Microsoft.AspNetCore.Identity.EntityFrameworkCore" />
+    <!-- Validates access tokens (JwtBearer) and signs them (JsonWebTokenHandler, which comes with it). -->
+    <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" />
   </ItemGroup>
 
   <ItemGroup>

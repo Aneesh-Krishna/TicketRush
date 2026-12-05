@@ -1,3 +1,7 @@
+using System.Security.Cryptography;
+
+using Aspire.Hosting.Publishing;
+
 var builder = DistributedApplication.CreateBuilder(args);
 
 // The two least-privilege database roles (created by postgres-init/02-roles-and-schemas.sh). Secret parameters:
@@ -64,6 +68,17 @@ var smtp = mailpit.GetEndpoint("smtp");
 var adminEmail = builder.AddParameter("identity-admin-email", "admin@ticketrush.local");
 var adminPassword = builder.AddParameter("identity-admin-password", StrongPassword(), secret: true, persist: true);
 
+// The ES256 key that signs access tokens (Identity:Jwt:SigningKey): an EC P-256 private key in PEM. Generated on first
+// run and kept in this project's user secrets (Parameters:identity-jwt-signing-key), so tokens survive restarts. Only
+// the Api gets it; anything that only validates tokens needs the public half. To rotate: remove the user secret and
+// restart (every signed-in user has to sign in again, until key rotation with JWKS exists).
+var jwtSigningKey = builder.AddParameter("identity-jwt-signing-key", new EcP256PrivateKeyPemDefault(), secret: true, persist: true);
+
+// The HMAC key for stored sign-in codes (Identity:Otp:Pepper): 32 random bytes, Base64. Generated on first run and kept
+// in this project's user secrets (Parameters:identity-otp-pepper). Kept out of the database on purpose: a stolen
+// otp_codes table is useless without it. Rotating it only invalidates codes issued in the last 5 minutes.
+var otpPepper = builder.AddParameter("identity-otp-pepper", new RandomBase64Default(), secret: true, persist: true);
+
 // Applies every module's migrations as ticketrush_migrator, bootstraps the first admin, then exits.
 var migrator = builder.AddDotnetProject("migrator", "../TicketRush.MigrationService/TicketRush.MigrationService.csproj")
     .WithReference(migratorConnection)
@@ -82,8 +97,36 @@ builder.AddDotnetProject("api", "../../Api/TicketRush.Api/TicketRush.Api.csproj"
     .WithEnvironment("Email__SmtpHost", smtp.Property(EndpointProperty.Host))
     .WithEnvironment("Email__SmtpPort", smtp.Property(EndpointProperty.Port))
     .WithEnvironment("Email__Security", "None")
+    .WithEnvironment("Identity__Jwt__SigningKey", jwtSigningKey)
+    .WithEnvironment("Identity__Otp__Pepper", otpPepper)
     .WaitFor(mailpit);
 
 builder.Build().Run();
 
 static GenerateParameterDefault StrongPassword() => new() { MinLength = 32, Special = false };
+
+/// <summary>Default value for the JWT signing key parameter: a fresh EC P-256 private key (PKCS#8 PEM).</summary>
+internal sealed class EcP256PrivateKeyPemDefault : ParameterDefault
+{
+    public override string GetDefaultValue()
+    {
+        using ECDsa key = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+        return key.ExportPkcs8PrivateKeyPem();
+    }
+
+    // Deployment manifests never carry a generated private key: the deploy target must supply it as a secret.
+    public override void WriteToManifest(ManifestPublishingContext context)
+    {
+    }
+}
+
+/// <summary>Default value for a key parameter: 32 bytes from the OS's cryptographic RNG, Base64.</summary>
+internal sealed class RandomBase64Default : ParameterDefault
+{
+    public override string GetDefaultValue() => Convert.ToBase64String(RandomNumberGenerator.GetBytes(32));
+
+    // Like the signing key: a deploy target supplies its own secret, the manifest never carries one.
+    public override void WriteToManifest(ManifestPublishingContext context)
+    {
+    }
+}

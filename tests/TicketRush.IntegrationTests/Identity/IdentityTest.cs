@@ -1,6 +1,10 @@
 using System.Net;
+using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
+
+using Microsoft.AspNetCore.Mvc.Testing;
 
 using Npgsql;
 
@@ -24,16 +28,28 @@ public abstract class IdentityTest(PostgresFixture postgres)
     private const string BasePath = "/api/v1/identity";
 
     private HttpClient? _client;
+    private HttpClient? _httpsClient;
 
     protected PostgresFixture Postgres { get; } = postgres;
 
     protected HttpClient Client => _client ??= Factory.CreateClient();
+
+    /// <summary>
+    /// An HTTPS client that keeps no cookies: tests read Set-Cookie themselves and send Cookie headers by hand, so they
+    /// see exactly what a browser would get. HTTPS because the cookies are Secure (antiforgery refuses plain HTTP).
+    /// </summary>
+    protected HttpClient HttpsClient => _httpsClient ??= Factory.CreateClient(new WebApplicationFactoryClientOptions
+    {
+        BaseAddress = new Uri("https://localhost"),
+        HandleCookies = false,
+    });
 
     protected InMemoryEmailSender Emails => Factory.Emails;
 
     public override async ValueTask DisposeAsync()
     {
         _client?.Dispose();
+        _httpsClient?.Dispose();
         await base.DisposeAsync();
     }
 
@@ -56,6 +72,44 @@ public abstract class IdentityTest(PostgresFixture postgres)
 
     protected Task<HttpResponseMessage> ResetPasswordAsync(Guid userId, string token, string newPassword = NewPassword) =>
         PostAsync("reset-password", new { userId, token, newPassword });
+
+    protected Task<HttpResponseMessage> RefreshAsync(string refreshToken) =>
+        PostAsync("refresh", new { refreshToken });
+
+    protected Task<HttpResponseMessage> LogoutAsync(string refreshToken) =>
+        PostAsync("logout", new { refreshToken });
+
+    protected Task<HttpResponseMessage> RequestOtpAsync(string email) =>
+        PostAsync("otp/request", new { email });
+
+    protected Task<HttpResponseMessage> VerifyOtpAsync(string email, string code) =>
+        PostAsync("otp/verify", new { email, code });
+
+    protected async Task<HttpResponseMessage> ChangePasswordAsync(string? accessToken, string currentPassword, string newPassword)
+    {
+        using HttpRequestMessage request = new(HttpMethod.Post, new Uri($"{BasePath}/change-password", UriKind.Relative))
+        {
+            Content = JsonContent.Create(new { currentPassword, newPassword }),
+        };
+        if (accessToken is not null)
+        {
+            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
+        }
+
+        return await Client.SendAsync(request, CancellationToken);
+    }
+
+    /// <summary>GET with an optional bearer token (e.g. a test endpoint that needs a signed-in user).</summary>
+    protected async Task<HttpResponseMessage> GetWithTokenAsync(string path, string? accessToken)
+    {
+        using HttpRequestMessage request = new(HttpMethod.Get, new Uri(path, UriKind.Relative));
+        if (accessToken is not null)
+        {
+            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
+        }
+
+        return await Client.SendAsync(request, CancellationToken);
+    }
 
     /// <summary>Any JSON body (or raw string) to an Identity endpoint, for invalid-input tests.</summary>
     protected async Task<HttpResponseMessage> PostAsync(string endpoint, object body)
@@ -87,6 +141,33 @@ public abstract class IdentityTest(PostgresFixture postgres)
         (Guid userId, string token) = await RegisterUnconfirmedAsync(email);
         (await StatusOf(ConfirmEmailAsync(userId, token))).ShouldBe(HttpStatusCode.NoContent);
         return userId;
+    }
+
+    /// <summary>Logs in (must succeed) and returns the tokens.</summary>
+    protected async Task<AuthTokens> LoginForTokensAsync(string email, string password = Password)
+    {
+        using HttpResponseMessage response = await LoginAsync(email, password);
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
+        return await TokensFromAsync(response);
+    }
+
+    /// <summary>Refreshes (must succeed) and returns the new tokens.</summary>
+    protected async Task<AuthTokens> RefreshForTokensAsync(string refreshToken)
+    {
+        using HttpResponseMessage response = await RefreshAsync(refreshToken);
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
+        return await TokensFromAsync(response);
+    }
+
+    protected static async Task<AuthTokens> TokensFromAsync(HttpResponseMessage response) =>
+        (await response.Content.ReadFromJsonAsync<AuthTokens>(CancellationToken)).ShouldNotBeNull();
+
+    /// <summary>The 6-digit code in the last email sent to <paramref name="email"/>.</summary>
+    protected string LastOtpCodeTo(string email)
+    {
+        Match code = Regex.Match(LastEmailTo(email).TextBody, @"^\s*(\d{6})\s*$", RegexOptions.Multiline);
+        code.Success.ShouldBeTrue($"no 6-digit code in the last email to {email}");
+        return code.Groups[1].Value;
     }
 
     protected EmailMessage LastEmailTo(string email)
@@ -144,3 +225,6 @@ public abstract class IdentityTest(PostgresFixture postgres)
         return (T)(await command.ExecuteScalarAsync(CancellationToken))!;
     }
 }
+
+/// <summary>The body of a successful login or refresh, as a client sees it.</summary>
+public sealed record AuthTokens(string AccessToken, string TokenType, int ExpiresIn, string RefreshToken, DateTimeOffset RefreshTokenExpiresAt);

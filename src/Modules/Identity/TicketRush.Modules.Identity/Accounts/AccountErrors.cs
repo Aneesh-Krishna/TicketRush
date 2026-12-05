@@ -17,6 +17,32 @@ internal static class AccountErrors
     public static readonly Error InvalidToken =
         Error.Validation("identity.invalid_token", "This link is invalid or has expired. Request a new one.");
 
+    /// <summary>
+    /// The one refresh failure: unknown, malformed, expired, consumed (reuse) and revoked tokens all return this, so
+    /// a caller learns nothing about which tokens exist.
+    /// </summary>
+    public static readonly Error InvalidRefreshToken =
+        Error.Unauthorized("identity.invalid_refresh_token", "The refresh token is invalid or has expired. Sign in again.");
+
+    /// <summary>Change password: the current password is wrong.</summary>
+    public static readonly Error InvalidCurrentPassword =
+        Error.Validation("identity.invalid_current_password", "The current password is incorrect.");
+
+    /// <summary>The access token is valid but its user no longer exists.</summary>
+    public static readonly Error UnknownUser =
+        Error.Unauthorized("identity.unknown_user", "Sign in again.");
+
+    /// <summary>
+    /// The one OTP sign-in failure: no such account, no code, wrong code, expired, already used, superseded, out of
+    /// attempts or locked account all return this, so a caller learns nothing about which emails have accounts.
+    /// </summary>
+    public static readonly Error InvalidOtp =
+        Error.Unauthorized("identity.invalid_otp", "The code is invalid or has expired. Request a new one.");
+
+    /// <summary>Too many OTP verifications for one email in the current window.</summary>
+    public static readonly Error OtpRateLimited =
+        Error.TooManyRequests("identity.otp_rate_limited", "Too many attempts. Wait a few minutes, then request a new code.");
+
     public static Error WeakPassword(IdentityResult result) =>
         Error.Validation("identity.weak_password", string.Join(" ", result.Errors.Select(error => error.Description)));
 }

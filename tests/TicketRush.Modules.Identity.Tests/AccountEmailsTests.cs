@@ -29,6 +29,18 @@ public sealed class AccountEmailsTests
     }
 
     [Fact]
+    public void SignInCode_carries_the_code_and_no_link()
+    {
+        EmailMessage message = AccountEmails.SignInCode("ada@example.com", "042917");
+
+        message.To.ShouldBe("ada@example.com");
+        message.Subject.ShouldBe(AccountEmails.SignInCodeSubject);
+        message.TextBody.ShouldContain("042917");
+        message.TextBody.ShouldContain("5 minutes");
+        message.TextBody.ShouldNotContain("http");
+    }
+
+    [Fact]
     public void AlreadyRegistered_links_to_forgot_password_and_carries_no_token()
     {
         EmailMessage message = Emails("https://app.ticketrush.test").AlreadyRegistered("ada@example.com");

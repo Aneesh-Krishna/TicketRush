@@ -67,7 +67,7 @@ public sealed class PasswordResetTests(PostgresFixture postgres) : IdentityTest(
         (await StatusOf(ResetPasswordAsync(linkUserId, token))).ShouldBe(HttpStatusCode.NoContent);
 
         (await StatusOf(LoginAsync(Email, Password))).ShouldBe(HttpStatusCode.Unauthorized);
-        (await StatusOf(LoginAsync(Email, NewPassword))).ShouldBe(HttpStatusCode.NoContent);
+        (await StatusOf(LoginAsync(Email, NewPassword))).ShouldBe(HttpStatusCode.OK);
         (await AuditCountAsync("identity.password_reset", AuditOutcome.Success, userId)).ShouldBe(1);
     }
 
@@ -82,7 +82,7 @@ public sealed class PasswordResetTests(PostgresFixture postgres) : IdentityTest(
 
         reused.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
         (await ErrorCodeAsync(reused)).ShouldBe("identity.invalid_token");
-        (await StatusOf(LoginAsync(Email, NewPassword))).ShouldBe(HttpStatusCode.NoContent);
+        (await StatusOf(LoginAsync(Email, NewPassword))).ShouldBe(HttpStatusCode.OK);
         (await AuditCountAsync("identity.password_reset", AuditOutcome.Failure, userId)).ShouldBe(1);
     }
 
@@ -97,7 +97,7 @@ public sealed class PasswordResetTests(PostgresFixture postgres) : IdentityTest(
         using HttpResponseMessage response = await ResetPasswordAsync(userId, token);
         response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
         (await ErrorCodeAsync(response)).ShouldBe("identity.invalid_token");
-        (await StatusOf(LoginAsync(Email, Password))).ShouldBe(HttpStatusCode.NoContent);
+        (await StatusOf(LoginAsync(Email, Password))).ShouldBe(HttpStatusCode.OK);
     }
 
     [Fact]

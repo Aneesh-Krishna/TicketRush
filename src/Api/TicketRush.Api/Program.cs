@@ -22,6 +22,7 @@ builder.Services.AddTicketRushAuthorization();  // fallback policy: every endpoi
 builder.Services.AddTicketRushCors();           // one named policy from Cors:AllowedOrigins
 builder.Services.AddTicketRushRateLimiting();   // global per-IP limit + strict "auth" policy
 builder.Services.AddTicketRushHsts();
+builder.Services.AddTicketRushAntiforgery();    // CSRF tokens for cookie-authenticated state changes (?mode=cookie)
 
 // The one clock for the app. Anything that expires (tokens, OTPs, holds) takes a TimeProvider,
 // never DateTime.UtcNow, so tests can swap in a FakeTimeProvider and move time without sleeping.

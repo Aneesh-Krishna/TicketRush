@@ -10,8 +10,8 @@ using TicketRush.Modules.Identity.Contracts;
 
 namespace TicketRush.IntegrationTests.Identity;
 
-// Policies are checked through IAuthorizationService with hand-made principals: nobody can sign in with a token until
-// Step 8 (JWT), but the policy rules themselves are already in force.
+// Policies are checked through IAuthorizationService with hand-made principals, so each rule is tested on its own.
+// AccessTokenTests covers the same rules end to end, with real bearer tokens.
 public sealed class RolesAndPoliciesTests(PostgresFixture postgres) : IntegrationTest(postgres)
 {
     private readonly PostgresFixture _postgres = postgres;
