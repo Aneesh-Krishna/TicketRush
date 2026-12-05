@@ -44,10 +44,13 @@ internal static class ApiDocsSetup
     {
         if (app.Environment.IsDevelopment())
         {
-            app.MapOpenApi().WithDocumentPerVersion();
+            // Public: Development only, and the docs must load before you have a token to paste into them.
+            app.MapOpenApi().WithDocumentPerVersion()
+                .AllowAnonymous();
             app.MapScalarApiReference(options => options
-                .WithTitle("TicketRush API")
-                .AddPreferredSecuritySchemes(BearerSecuritySchemeTransformer.SchemeName));
+                    .WithTitle("TicketRush API")
+                    .AddPreferredSecuritySchemes(BearerSecuritySchemeTransformer.SchemeName))
+                .AllowAnonymous();
         }
 
         return app;

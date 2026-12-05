@@ -30,7 +30,9 @@ public static class CatalogModule
         RouteGroupBuilder group = endpoints.MapModuleGroup("catalog", "Catalog");
 
         // Placeholder so you can see the module is wired up. Replace in Phase 1.
-        group.MapGet("/ping", () => TypedResults.Ok(new { module = "catalog" }));
+        // Public: a wiring smoke check that returns a constant and reads no data.
+        group.MapGet("/ping", () => TypedResults.Ok(new { module = "catalog" }))
+            .AllowAnonymous();
 
         return endpoints;
     }

@@ -28,6 +28,9 @@ public sealed class TicketRushApiFactory(string connectionString, IReadOnlyDicti
     /// <summary>The internal port the health probes answer on (HealthEndpoints:ManagementPort).</summary>
     public const int ManagementPort = 8081;
 
+    /// <summary>The browser origin the tests configure in Cors:AllowedOrigins.</summary>
+    public const string AllowedOrigin = "https://app.ticketrush.test";
+
     /// <summary>Fixed start time, so tests are deterministic. Move it with <c>TimeProvider.Advance(...)</c>.</summary>
     public static readonly DateTimeOffset StartTime = new(2026, 1, 1, 9, 0, 0, TimeSpan.Zero);
 
@@ -53,21 +56,34 @@ public sealed class TicketRushApiFactory(string connectionString, IReadOnlyDicti
 
         // UseSetting (not ConfigureAppConfiguration) so the values exist before Program.cs reads them,
         // which the Aspire client integrations do while services are being registered.
-        builder.UseSetting("ConnectionStrings:ticketrush", connectionString);
+        Dictionary<string, string?> effective = new(StringComparer.OrdinalIgnoreCase)
+        {
+            ["ConnectionStrings:ticketrush"] = connectionString,
 
-        // Stubs: the Api needs these connection strings to start, but no test talks to these services.
-        // Port 1 has no listener, so nothing is sent to a real Seq/Redis/RabbitMQ on the dev machine.
-        builder.UseSetting("ConnectionStrings:seq", "http://127.0.0.1:1");
-        builder.UseSetting("ConnectionStrings:redis", "127.0.0.1:1");
-        builder.UseSetting("ConnectionStrings:rabbitmq", "amqp://127.0.0.1:1");
+            // Stubs: the Api needs these connection strings to start, but no test talks to these services.
+            // Port 1 has no listener, so nothing is sent to a real Seq/Redis/RabbitMQ on the dev machine.
+            ["ConnectionStrings:seq"] = "http://127.0.0.1:1",
+            ["ConnectionStrings:redis"] = "127.0.0.1:1",
+            ["ConnectionStrings:rabbitmq"] = "amqp://127.0.0.1:1",
 
-        // Seq isn't running in tests; its health check would make /health report Unhealthy.
-        builder.UseSetting("Aspire:Seq:DisableHealthChecks", "true");
+            // Seq isn't running in tests; its health check would make /health report Unhealthy.
+            ["Aspire:Seq:DisableHealthChecks"] = "true",
 
-        // "Testing" is not Development, so the Api serves the probes only on this port, as in production.
-        builder.UseSetting("HealthEndpoints:ManagementPort", ManagementPort.ToString(CultureInfo.InvariantCulture));
+            // "Testing" is not Development, so the Api serves the probes only on this port, as in production.
+            ["HealthEndpoints:ManagementPort"] = ManagementPort.ToString(CultureInfo.InvariantCulture),
+
+            // One allowed browser origin, so CORS tests can compare an allowed and a disallowed origin.
+            ["Cors:AllowedOrigins:0"] = AllowedOrigin,
+        };
 
         foreach ((string key, string? value) in settings ?? new Dictionary<string, string?>())
+        {
+            effective[key] = value;
+        }
+
+        // A null value is not set at all. (Setting it to null would bind as an empty string, and as an empty
+        // entry in a list such as Cors:AllowedOrigins, instead of "missing".)
+        foreach ((string key, string? value) in effective.Where(setting => setting.Value is not null))
         {
             builder.UseSetting(key, value);
         }

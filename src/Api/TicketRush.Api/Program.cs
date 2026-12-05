@@ -1,4 +1,5 @@
 using TicketRush.Api.Infrastructure;
+using TicketRush.Api.Infrastructure.Security;
 using TicketRush.BuildingBlocks.Correlation;
 using TicketRush.Modules.Catalog;
 using TicketRush.Modules.Identity;
@@ -9,9 +10,16 @@ builder.AddServiceDefaults();                 // OpenTelemetry traces + metrics,
 builder.AddNpgsqlDataSource("ticketrush");    // connection string injected by the AppHost
 builder.AddSeqEndpoint("seq");                // traces to Seq (logs reach Seq through Serilog, see LoggingSetup)
 builder.AddTicketRushLogging();               // Serilog: the one logging pipeline (ADR 0004)
+builder.ConfigureTicketRushKestrel();         // no Server header, 1 MB request body limit
 
 builder.Services.AddTicketRushProblemDetails(); // ProblemDetails for every error + GlobalExceptionHandler
 builder.Services.AddTicketRushApiVersioning();  // /api/v{version}/<module>, plus one OpenAPI document per version (v1)
+
+// Security baseline (Infrastructure/Security).
+builder.Services.AddTicketRushAuthorization();  // fallback policy: every endpoint needs a signed-in user unless .AllowAnonymous()
+builder.Services.AddTicketRushCors();           // one named policy from Cors:AllowedOrigins
+builder.Services.AddTicketRushRateLimiting();   // global per-IP limit + strict "auth" policy
+builder.Services.AddTicketRushHsts();
 
 // The one clock for the app. Anything that expires (tokens, OTPs, holds) takes a TimeProvider,
 // never DateTime.UtcNow, so tests can swap in a FakeTimeProvider and move time without sleeping.
@@ -22,12 +30,22 @@ builder.Services.AddCatalogModule(builder.Configuration);
 
 var app = builder.Build();
 
-// Order matters. Each middleware only sees what runs inside it:
+// Order matters. Each middleware only sees what runs inside it. (Routing runs before all of these: the
+// framework adds UseRouting() at the start when Program.cs doesn't call it, so CORS, the rate limiter and
+// authorization below already know which endpoint matched and read its metadata.)
+// Phase 4: app.UseForwardedHeaders() goes first, before anything reads the client IP or the scheme, once Nginx
+// is in front. Without it the rate limiter sees Nginx's IP for every client and HSTS never sees HTTPS.
 app.UseCorrelationId();              // 1. first, so every log line below carries the CorrelationId
-app.UseTicketRushRequestLogging();   // 2. one summary line per request, with the final status (500 included)
-app.UseExceptionHandler();           // 3. turns unhandled exceptions into a generic 500 ProblemDetails
-app.UseStatusCodePages();            // 4. empty 4xx/5xx responses get a ProblemDetails body too
+app.UseSecurityHeaders();            // 2. nosniff, Referrer-Policy, CSP frame-ancestors on every response, errors too
+app.UseTicketRushRequestLogging();   // 3. one summary line per request, with the final status (500 included)
+app.UseExceptionHandler();           // 4. turns unhandled exceptions into a generic 500 ProblemDetails
+app.UseStatusCodePages();            // 5. empty 4xx/5xx responses (401, 413, 429...) get a ProblemDetails body too
+app.UseTicketRushHsts();             // 6. Strict-Transport-Security, outside Development only
 app.UseHttpsRedirection();
+app.UseCors(CorsSetup.PolicyName);   // 7. before auth, so a preflight (OPTIONS, never has a token) is answered here
+app.UseAuthentication();             // 8. who is calling
+app.UseRateLimiter();                // 9. after authentication (so limits can later be per user), before the 401/403
+app.UseAuthorization();              // 10. may they call this endpoint (fallback policy or the endpoint's own)
 
 app.MapTicketRushApiDocs();          // OpenAPI + Scalar, Development only
 app.MapDefaultEndpoints();           // /health and /alive (ADR 0004)

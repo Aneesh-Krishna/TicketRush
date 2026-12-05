@@ -12,6 +12,9 @@ namespace TicketRush.Modules.Identity;
 
 public static class IdentityModule
 {
+    /// <summary>Request body cap for every Identity endpoint (see MapIdentityModule).</summary>
+    public const long MaxRequestBodySizeBytes = 16 * 1024;
+
     public static IServiceCollection AddIdentityModule(this IServiceCollection services, IConfiguration configuration)
     {
         ArgumentNullException.ThrowIfNull(configuration);
@@ -27,10 +30,17 @@ public static class IdentityModule
     public static IEndpointRouteBuilder MapIdentityModule(this IEndpointRouteBuilder endpoints)
     {
         // /api/v1/identity/...
-        RouteGroupBuilder group = endpoints.MapModuleGroup("identity", "Identity");
+        // Every Identity endpoint is a credential flow (register, login, refresh, OTP, password reset), so the whole
+        // group gets the strict per-IP auth limiter and a small body cap: none of these requests is more than a few
+        // hundred bytes of JSON, so 16 KB leaves plenty of room and the global 1 MB limit would only help an attacker.
+        RouteGroupBuilder group = endpoints.MapModuleGroup("identity", "Identity")
+            .RequireRateLimiting(RateLimitPolicies.Auth)
+            .WithMaxRequestBodySize(MaxRequestBodySizeBytes);
 
         // Placeholder so you can see the module is wired up. Replace in Phase 1.
-        group.MapGet("/ping", () => TypedResults.Ok(new { module = "identity" }));
+        // Public: a wiring smoke check that returns a constant and reads no data.
+        group.MapGet("/ping", () => TypedResults.Ok(new { module = "identity" }))
+            .AllowAnonymous();
 
         return endpoints;
     }

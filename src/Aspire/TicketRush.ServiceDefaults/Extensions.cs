@@ -141,7 +141,9 @@ public static class Extensions
 
         foreach (IEndpointConventionBuilder probe in new[] { health, alive })
         {
-            probe.AllowAnonymous().DisableHttpMetrics();
+            // Public: probes carry no token, and they're reachable only on the management port outside Development.
+            // No rate limiting: a throttled probe looks like a dead instance, and the orchestrator would pull it.
+            probe.AllowAnonymous().DisableHttpMetrics().DisableRateLimiting();
 
             if (!app.Environment.IsDevelopment())
             {

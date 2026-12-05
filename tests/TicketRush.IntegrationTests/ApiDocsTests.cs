@@ -54,6 +54,16 @@ public sealed class ApiDocsTests(PostgresFixture postgres) : IntegrationTest(pos
         response.StatusCode.ShouldBe(HttpStatusCode.OK);
     }
 
+    [Fact]
+    public void Api_docs_are_not_mapped_outside_development()
+    {
+        // "Testing" environment, like production: the routes don't exist at all.
+        string[] patterns = Factory.GetEndpoints().Select(e => e.RoutePattern()).ToArray();
+
+        patterns.ShouldNotContain(p => p.StartsWith("/openapi", StringComparison.Ordinal));
+        patterns.ShouldNotContain(p => p.StartsWith("/scalar", StringComparison.Ordinal));
+    }
+
     [Theory]
     [InlineData("/openapi/v1.json")]
     [InlineData("/scalar/v1")]
@@ -63,7 +73,10 @@ public sealed class ApiDocsTests(PostgresFixture postgres) : IntegrationTest(pos
 
         using HttpResponseMessage response = await client.GetAsync(new Uri(path, UriKind.Relative), CancellationToken);
 
-        response.StatusCode.ShouldBe(HttpStatusCode.NotFound);
+        // No route matches, and the authorization fallback policy answers unmatched anonymous requests with 401
+        // (it used to be 404 before the security baseline). Either way, no document.
+        response.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+        response.Content.Headers.ContentType?.MediaType.ShouldBe("application/problem+json");
     }
 
     private async Task<JsonDocument> GetDevelopmentOpenApiDocumentAsync()
