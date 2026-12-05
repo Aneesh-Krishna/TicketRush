@@ -653,13 +653,13 @@ Step-by-step instructions with the reasoning behind each step: [TicketRush-Setup
 - [ ] Markets (tenants): market resolution middleware, per-market settings via the Options pattern, EF Core global query filter by market, feature flags per market
 - [ ] Continuous query optimization "always on" setup: `pg_stat_statements`, `auto_explain`, slow-command interceptor
 - [ ] Catalog CRUD: venues, seat maps, events, pricing tiers; organizers can edit only their own events (resource-based authorization)
-- [ ] EF Core migrations, one schema per module; extend the architecture tests as modules gain code
+- [x] EF Core migrations, one schema per module; extend the architecture tests as modules gain code
 - [ ] Shared integration-test fixture: one Postgres container per test run (Testcontainers), Respawn to reset data, `WebApplicationFactory`
 - [x] Global exception handling (`IExceptionHandler`) + ProblemDetails; Result pattern for expected failures
 - [x] FluentValidation; Options pattern with `ValidateOnStart`
 - [x] Serilog + OpenTelemetry basics (Aspire gives you traces from day one), health checks (liveness vs readiness)
 - [x] API versioning, OpenAPI + Scalar
-- [ ] Security baseline from the Security playbook: security headers, strict CORS, fallback "authenticated" policy, request size limits, PII-masking log policy, audit log table, least-privilege DB roles (`migrator` vs `app`)
+- [x] Security baseline from the Security playbook: security headers, strict CORS, fallback "authenticated" policy, request size limits, PII-masking log policy, audit log table, least-privilege DB roles (`migrator` vs `app`)
 - [ ] CI security: NuGet audit failing on vulnerable packages, Dependabot, CodeQL, gitleaks
 
 **Done when:** every request log carries a correlation ID and trace ID, and a test proves User A cannot read or edit User B's resources (BOLA).

@@ -3,7 +3,6 @@ using System.Globalization;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Time.Testing;
@@ -35,9 +34,6 @@ public sealed class TicketRushApiFactory(string connectionString, IReadOnlyDicti
     public static readonly DateTimeOffset StartTime = new(2026, 1, 1, 9, 0, 0, TimeSpan.Zero);
 
     public FakeTimeProvider TimeProvider { get; } = new(StartTime);
-
-    /// <summary>Every DbContext the Api registers. Filled in when the host is built (first use of Services or CreateClient).</summary>
-    public IReadOnlyList<Type> DbContextTypes { get; private set; } = [];
 
     /// <summary>Every log event the Api writes, after PII masking.</summary>
     public InMemoryLogSink Logs { get; } = new();
@@ -96,12 +92,6 @@ public sealed class TicketRushApiFactory(string connectionString, IReadOnlyDicti
 
             services.AddSingleton<ILogEventSink>(Logs);
             services.AddSingleton<IStartupFilter, TestPipelineStartupFilter>();
-
-            DbContextTypes = services
-                .Select(descriptor => descriptor.ServiceType)
-                .Where(type => type.IsAssignableTo(typeof(DbContext)))
-                .Distinct()
-                .ToArray();
         });
     }
 }

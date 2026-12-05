@@ -1,24 +1,13 @@
-using System.Reflection;
-
 namespace TicketRush.ArchitectureTests;
 
 public class ModuleBoundaryTests
 {
-    private const string ModulePrefix = "TicketRush.Modules.";
-    private const string ContractsSuffix = ".Contracts";
+    private const string ModulePrefix = TicketRushAssemblies.ModulePrefix;
+    private const string ContractsSuffix = TicketRushAssemblies.ContractsSuffix;
 
-    // Every TicketRush.Modules.*.dll next to the test assembly. New modules are picked up
-    // automatically, as long as this test project references the Api (which references every module).
-    private static readonly Assembly[] ModuleAssemblies = Directory
-        .GetFiles(AppContext.BaseDirectory, ModulePrefix + "*.dll")
-        .Select(path => Assembly.LoadFrom(path))
-        .ToArray();
+    public static TheoryData<string> ImplementationAssemblies() => new(TicketRushAssemblies.ImplementationNames());
 
-    public static TheoryData<string> ImplementationAssemblies() =>
-        new(ModuleAssemblies.Select(a => a.GetName().Name!).Where(n => !n.EndsWith(ContractsSuffix, StringComparison.Ordinal)));
-
-    public static TheoryData<string> ContractsAssemblies() =>
-        new(ModuleAssemblies.Select(a => a.GetName().Name!).Where(n => n.EndsWith(ContractsSuffix, StringComparison.Ordinal)));
+    public static TheoryData<string> ContractsAssemblies() => new(TicketRushAssemblies.ContractsNames());
 
     [Fact]
     public void Module_assemblies_are_found()
@@ -53,10 +42,5 @@ public class ModuleBoundaryTests
             $"{assemblyName} must stay a plain contracts library, but references: {string.Join(", ", offending)}");
     }
 
-    // Note: the compiler only records references that the code actually uses, so this
-    // catches real boundary breaks (using a type), not an unused <ProjectReference>.
-    private static IEnumerable<string> Referenced(string assemblyName) =>
-        ModuleAssemblies.Single(a => a.GetName().Name == assemblyName)
-            .GetReferencedAssemblies()
-            .Select(r => r.Name!);
+    private static IEnumerable<string> Referenced(string assemblyName) => TicketRushAssemblies.Referenced(assemblyName);
 }

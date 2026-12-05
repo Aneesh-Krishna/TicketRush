@@ -5,6 +5,7 @@
   </Folder>
   <Folder Name="/src/Aspire/">
     <Project Path="src/Aspire/TicketRush.AppHost/TicketRush.AppHost.csproj" />
+    <Project Path="src/Aspire/TicketRush.MigrationService/TicketRush.MigrationService.csproj" />
     <Project Path="src/Aspire/TicketRush.ServiceDefaults/TicketRush.ServiceDefaults.csproj" />
   </Folder>
   <Folder Name="/src/BuildingBlocks/">

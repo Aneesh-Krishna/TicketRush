@@ -1,5 +1,6 @@
 using TicketRush.Api.Infrastructure;
 using TicketRush.Api.Infrastructure.Security;
+using TicketRush.BuildingBlocks.Auditing;
 using TicketRush.BuildingBlocks.Correlation;
 using TicketRush.Modules.Catalog;
 using TicketRush.Modules.Identity;
@@ -7,7 +8,7 @@ using TicketRush.Modules.Identity;
 var builder = WebApplication.CreateBuilder(args);
 
 builder.AddServiceDefaults();                 // OpenTelemetry traces + metrics, health checks, resilience, service discovery
-builder.AddNpgsqlDataSource("ticketrush");    // connection string injected by the AppHost
+builder.AddNpgsqlDataSource("ticketrush");    // connection string injected by the AppHost: role ticketrush_app (data only, no DDL)
 builder.AddSeqEndpoint("seq");                // traces to Seq (logs reach Seq through Serilog, see LoggingSetup)
 builder.AddTicketRushLogging();               // Serilog: the one logging pipeline (ADR 0004)
 builder.ConfigureTicketRushKestrel();         // no Server header, 1 MB request body limit
@@ -25,6 +26,7 @@ builder.Services.AddTicketRushHsts();
 // never DateTime.UtcNow, so tests can swap in a FakeTimeProvider and move time without sleeping.
 builder.Services.AddSingleton(TimeProvider.System);
 
+builder.Services.AddAuditLog();                  // IAuditLog: append-only audit.audit_log
 builder.Services.AddIdentityModule(builder.Configuration);
 builder.Services.AddCatalogModule(builder.Configuration);
 

@@ -37,6 +37,13 @@
     <PackageVersion Include="Scalar.AspNetCore" Version="3.4.2" />
   </ItemGroup>
 
+  <ItemGroup Label="Data (EF Core)">
+    <!-- Npgsql.EntityFrameworkCore.PostgreSQL and EFCore.NamingConventions track EF Core's major version: keep all three on 10.x. -->
+    <PackageVersion Include="EFCore.NamingConventions" Version="10.0.1" />
+    <PackageVersion Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.15" />
+    <PackageVersion Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="10.0.4" />
+  </ItemGroup>
+
   <ItemGroup Label="Logging">
     <!-- Serilog.AspNetCore's major version tracks .NET's: 11.x would pull Microsoft.Extensions.* 11.0 into this .NET 10 app. -->
     <PackageVersion Include="Serilog" Version="4.3.0" />

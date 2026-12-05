@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk.Worker">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- The modules already need the ASP.NET Core shared framework; it also brings Microsoft.Extensions.Hosting. -->
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <PackageReference Include="Aspire.Npgsql" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\TicketRush.ServiceDefaults\TicketRush.ServiceDefaults.csproj" />
+    <ProjectReference Include="..\..\BuildingBlocks\TicketRush.BuildingBlocks\TicketRush.BuildingBlocks.csproj" />
+    <ProjectReference Include="..\..\Modules\Identity\TicketRush.Modules.Identity\TicketRush.Modules.Identity.csproj" />
+    <ProjectReference Include="..\..\Modules\Catalog\TicketRush.Modules.Catalog\TicketRush.Modules.Catalog.csproj" />
+  </ItemGroup>
+
+</Project>

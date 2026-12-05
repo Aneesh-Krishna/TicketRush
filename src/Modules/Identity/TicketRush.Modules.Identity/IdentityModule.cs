@@ -7,6 +7,8 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
 using TicketRush.BuildingBlocks.Http;
+using TicketRush.BuildingBlocks.Persistence;
+using TicketRush.Modules.Identity.Data;
 
 namespace TicketRush.Modules.Identity;
 
@@ -22,10 +24,19 @@ public static class IdentityModule
         // Every IValidator<T> in this module, including internal ones (slices keep their validators internal).
         services.AddValidatorsFromAssembly(typeof(IdentityModule).Assembly, includeInternalTypes: true);
 
-        // Phase 1: register this module's DbContext (schema "identity") and handlers here.
+        services.AddIdentityDatabase();
+
+        // Phase 1: register this module's handlers here.
         // Settings classes: services.AddOptions<T>().BindConfiguration("Identity:...").ValidateDataAnnotations().ValidateOnStart().
         return services;
     }
+
+    /// <summary>
+    /// Just the module's DbContext (schema "identity"). Called by <see cref="AddIdentityModule"/>, and on its own by
+    /// TicketRush.MigrationService, which migrates the schema but serves no endpoints.
+    /// </summary>
+    public static IServiceCollection AddIdentityDatabase(this IServiceCollection services) =>
+        services.AddModuleDbContext<IdentityDbContext>(IdentityDbContext.Schema);
 
     public static IEndpointRouteBuilder MapIdentityModule(this IEndpointRouteBuilder endpoints)
     {
