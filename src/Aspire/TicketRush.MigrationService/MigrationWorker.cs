@@ -4,10 +4,14 @@ using TicketRush.BuildingBlocks.Persistence;
 
 namespace TicketRush.MigrationService;
 
-/// <summary>Migrates every registered <see cref="IModuleDatabase"/>, one after the other, then stops the process.</summary>
+/// <summary>
+/// Migrates every registered <see cref="IModuleDatabase"/>, one after the other, then runs every
+/// <see cref="IModuleSeeder"/> (after all migrations, so a seeder can rely on every schema), then stops the process.
+/// </summary>
 internal sealed partial class MigrationWorker(
     IServiceProvider services,
     IEnumerable<IModuleDatabase> databases,
+    IEnumerable<IModuleSeeder> seeders,
     IHostApplicationLifetime lifetime,
     ILogger<MigrationWorker> logger) : BackgroundService
 {
@@ -25,6 +29,12 @@ internal sealed partial class MigrationWorker(
             {
                 LogMigrating(database.Name, database.Schema);
                 await database.MigrateAsync(services, stoppingToken);
+            }
+
+            foreach (IModuleSeeder seeder in seeders)
+            {
+                LogSeeding(seeder.Name);
+                await seeder.SeedAsync(services, stoppingToken);
             }
 
             LogCompleted();
@@ -46,7 +56,10 @@ internal sealed partial class MigrationWorker(
     [LoggerMessage(Level = LogLevel.Information, Message = "Migrating {DbContext} (schema {Schema})")]
     private partial void LogMigrating(string dbContext, string schema);
 
-    [LoggerMessage(Level = LogLevel.Information, Message = "All migrations applied")]
+    [LoggerMessage(Level = LogLevel.Information, Message = "Seeding {Seeder}")]
+    private partial void LogSeeding(string seeder);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "All migrations applied and seeders run")]
     private partial void LogCompleted();
 
     [LoggerMessage(Level = LogLevel.Critical, Message = "Migration failed; the Api will not start")]

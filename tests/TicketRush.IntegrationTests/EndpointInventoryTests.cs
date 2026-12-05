@@ -38,7 +38,7 @@ public sealed class EndpointInventoryTests(PostgresFixture postgres) : Integrati
         string[] patterns = Factory.GetEndpoints().Select(e => e.RoutePattern()).ToArray();
 
         patterns.ShouldContain(p => p.EndsWith("/catalog/ping", StringComparison.Ordinal));
-        patterns.ShouldContain(p => p.EndsWith("/identity/ping", StringComparison.Ordinal));
+        patterns.ShouldContain(p => p.EndsWith("/identity/login", StringComparison.Ordinal));
         patterns.ShouldContain("/health");
         patterns.ShouldContain("/alive");
     }

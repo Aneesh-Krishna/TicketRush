@@ -2,6 +2,7 @@ using TicketRush.Api.Infrastructure;
 using TicketRush.Api.Infrastructure.Security;
 using TicketRush.BuildingBlocks.Auditing;
 using TicketRush.BuildingBlocks.Correlation;
+using TicketRush.BuildingBlocks.Email;
 using TicketRush.Modules.Catalog;
 using TicketRush.Modules.Identity;
 
@@ -27,6 +28,7 @@ builder.Services.AddTicketRushHsts();
 builder.Services.AddSingleton(TimeProvider.System);
 
 builder.Services.AddAuditLog();                  // IAuditLog: append-only audit.audit_log
+builder.Services.AddEmail();                     // IEmailSender: SMTP via MailKit (Mailpit locally, from the AppHost)
 builder.Services.AddIdentityModule(builder.Configuration);
 builder.Services.AddCatalogModule(builder.Configuration);
 

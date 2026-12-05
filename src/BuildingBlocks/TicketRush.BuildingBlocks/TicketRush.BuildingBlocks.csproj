@@ -20,6 +20,11 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- SMTP for the IEmailSender adapter (Email/SmtpEmailSender). Modules see only the IEmailSender port. -->
+    <PackageReference Include="MailKit" />
+  </ItemGroup>
+
+  <ItemGroup>
     <!-- EF Core on Postgres with snake_case names. Modules get these transitively, so every module maps the same way. -->
     <PackageReference Include="EFCore.NamingConventions" />
     <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" />

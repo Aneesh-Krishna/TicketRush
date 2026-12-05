@@ -9,6 +9,8 @@ using Microsoft.Extensions.Time.Testing;
 
 using Serilog.Core;
 
+using TicketRush.BuildingBlocks.Email;
+
 namespace TicketRush.IntegrationTests.Infrastructure;
 
 /// <summary>
@@ -38,6 +40,9 @@ public sealed class TicketRushApiFactory(string connectionString, IReadOnlyDicti
     /// <summary>Every log event the Api writes, after PII masking.</summary>
     public InMemoryLogSink Logs { get; } = new();
 
+    /// <summary>Every email the Api "sent". Nothing reaches an SMTP server in tests.</summary>
+    public InMemoryEmailSender Emails { get; } = new();
+
     /// <summary>A client whose requests arrive on the management port, where /health and /alive answer.</summary>
     public HttpClient CreateManagementClient()
     {
@@ -61,6 +66,13 @@ public sealed class TicketRushApiFactory(string connectionString, IReadOnlyDicti
             ["ConnectionStrings:seq"] = "http://127.0.0.1:1",
             ["ConnectionStrings:redis"] = "127.0.0.1:1",
             ["ConnectionStrings:rabbitmq"] = "amqp://127.0.0.1:1",
+
+            // Required by EmailOptions validation; never used, because InMemoryEmailSender replaces the SMTP sender.
+            ["Email:SmtpHost"] = "127.0.0.1",
+            ["Email:SmtpPort"] = "1",
+
+            // Where account-email links point (the web app). Tests read userId and token from these links.
+            ["Identity:Links:AppBaseUrl"] = AllowedOrigin,
 
             // Seq isn't running in tests; its health check would make /health report Unhealthy.
             ["Aspire:Seq:DisableHealthChecks"] = "true",
@@ -91,6 +103,9 @@ public sealed class TicketRushApiFactory(string connectionString, IReadOnlyDicti
             services.AddSingleton<TimeProvider>(TimeProvider);
 
             services.AddSingleton<ILogEventSink>(Logs);
+
+            services.RemoveAll<IEmailSender>();
+            services.AddSingleton<IEmailSender>(Emails);
             services.AddSingleton<IStartupFilter, TestPipelineStartupFilter>();
         });
     }

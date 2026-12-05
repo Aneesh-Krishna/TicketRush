@@ -1,4 +1,5 @@
 using System.Net;
+using System.Net.Http.Json;
 
 using TicketRush.IntegrationTests.Infrastructure;
 
@@ -6,16 +7,27 @@ namespace TicketRush.IntegrationTests;
 
 public sealed class ApiVersioningTests(PostgresFixture postgres) : IntegrationTest(postgres)
 {
-    [Theory]
-    [InlineData("/api/v1/catalog/ping")]
-    [InlineData("/api/v1/identity/ping")]
-    public async Task Versioned_route_returns_ok_and_reports_supported_versions(string path)
+    [Fact]
+    public async Task Versioned_catalog_route_returns_ok_and_reports_supported_versions()
     {
         using HttpClient client = Factory.CreateClient();
 
-        using HttpResponseMessage response = await client.GetAsync(new Uri(path, UriKind.Relative), CancellationToken);
+        using HttpResponseMessage response = await client.GetAsync(new Uri("/api/v1/catalog/ping", UriKind.Relative), CancellationToken);
 
         response.StatusCode.ShouldBe(HttpStatusCode.OK);
+        response.Headers.GetValues("api-supported-versions").Single().ShouldBe("1");
+    }
+
+    [Fact]
+    public async Task Versioned_identity_route_succeeds_and_reports_supported_versions()
+    {
+        using HttpClient client = Factory.CreateClient();
+
+        // Forgot-password answers 202 for any well-formed email, which makes it a side-effect-free probe.
+        using HttpResponseMessage response = await client.PostAsJsonAsync(
+            new Uri("/api/v1/identity/forgot-password", UriKind.Relative), new { email = "nobody@example.com" }, CancellationToken);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.Accepted);
         response.Headers.GetValues("api-supported-versions").Single().ShouldBe("1");
     }
 

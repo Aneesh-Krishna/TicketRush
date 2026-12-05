@@ -646,7 +646,7 @@ Step-by-step instructions with the reasoning behind each step: [TicketRush-Setup
 **Done when:** a fresh clone runs with one command, CI is green, and three ADRs are written.
 
 ### Phase 1: Foundation (2–3 weeks)
-- [ ] Identity: register, login, email confirmation, password reset, lockout (ASP.NET Core Identity on Postgres)
+- [x] Identity: register, login, email confirmation, password reset, lockout (ASP.NET Core Identity on Postgres); Mailpit for local email (ADR-0007)
 - [ ] JWT access tokens (short-lived) + refresh tokens (rotated, stored hashed, reuse detection revokes the family), roles and policies
 - [ ] Google sign-in via OpenID Connect (authorization code + PKCE), account linking, tests with a fake OIDC provider
 - [ ] OTP login; bearer and HttpOnly-cookie token modes

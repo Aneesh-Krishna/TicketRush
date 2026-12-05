@@ -19,7 +19,7 @@ public sealed class ApiDocsTests(PostgresFixture postgres) : IntegrationTest(pos
 
         JsonElement paths = document.RootElement.GetProperty("paths");
         paths.TryGetProperty("/api/v1/catalog/ping", out _).ShouldBeTrue();
-        paths.TryGetProperty("/api/v1/identity/ping", out _).ShouldBeTrue();
+        paths.TryGetProperty("/api/v1/identity/login", out _).ShouldBeTrue();
         paths.EnumerateObject().ShouldNotContain(p => p.Name.Contains("{version", StringComparison.Ordinal));
     }
 

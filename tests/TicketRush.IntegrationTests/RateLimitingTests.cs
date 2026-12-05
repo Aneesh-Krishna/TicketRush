@@ -1,4 +1,5 @@
 using System.Net;
+using System.Net.Http.Json;
 
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.RateLimiting;
@@ -15,7 +16,8 @@ namespace TicketRush.IntegrationTests;
 // Fixed windows are 60 s by default and every test finishes well inside one, so no test depends on timing.
 public sealed class RateLimitingTests(PostgresFixture postgres) : IntegrationTest(postgres)
 {
-    private const string AuthEndpoint = "/api/v1/identity/ping"; // Phase 1: switch to the real login endpoint
+    // A real credential endpoint. The login is for an account that doesn't exist, so an allowed request gets 401.
+    private const string AuthEndpoint = "/api/v1/identity/login";
     private const string OtherEndpoint = "/api/v1/catalog/ping";
     private const string ClientA = "203.0.113.10";
     private const string ClientB = "203.0.113.20";
@@ -28,10 +30,10 @@ public sealed class RateLimitingTests(PostgresFixture postgres) : IntegrationTes
 
         for (int i = 0; i < limit; i++)
         {
-            (await GetAsync(client, AuthEndpoint, ClientA)).ShouldBe(HttpStatusCode.OK);
+            (await LoginAsync(client, ClientA)).ShouldBe(HttpStatusCode.Unauthorized);
         }
 
-        using HttpResponseMessage rejected = await SendAsync(client, AuthEndpoint, ClientA);
+        using HttpResponseMessage rejected = await SendLoginAsync(client, ClientA);
 
         rejected.StatusCode.ShouldBe(HttpStatusCode.TooManyRequests);
         rejected.Content.Headers.ContentType?.MediaType.ShouldBe("application/problem+json");
@@ -43,8 +45,8 @@ public sealed class RateLimitingTests(PostgresFixture postgres) : IntegrationTes
     {
         using HttpClient client = await ExhaustAuthLimitAsync(ClientA);
 
-        (await GetAsync(client, AuthEndpoint, ClientA)).ShouldBe(HttpStatusCode.TooManyRequests);
-        (await GetAsync(client, AuthEndpoint, ClientB)).ShouldBe(HttpStatusCode.OK);
+        (await LoginAsync(client, ClientA)).ShouldBe(HttpStatusCode.TooManyRequests);
+        (await LoginAsync(client, ClientB)).ShouldBe(HttpStatusCode.Unauthorized);
     }
 
     [Fact]
@@ -117,7 +119,7 @@ public sealed class RateLimitingTests(PostgresFixture postgres) : IntegrationTes
 
         for (int i = 0; i < limit; i++)
         {
-            (await GetAsync(client, AuthEndpoint, clientIp)).ShouldBe(HttpStatusCode.OK);
+            (await LoginAsync(client, clientIp)).ShouldBe(HttpStatusCode.Unauthorized);
         }
 
         return client;
@@ -132,6 +134,22 @@ public sealed class RateLimitingTests(PostgresFixture postgres) : IntegrationTes
     private async Task<HttpResponseMessage> SendAsync(HttpClient client, string path, string clientIp)
     {
         using HttpRequestMessage request = new(HttpMethod.Get, new Uri(path, UriKind.Relative));
+        request.Headers.Add(TestPipelineStartupFilter.RemoteIpHeader, clientIp);
+        return await client.SendAsync(request, CancellationToken);
+    }
+
+    private async Task<HttpStatusCode> LoginAsync(HttpClient client, string clientIp)
+    {
+        using HttpResponseMessage response = await SendLoginAsync(client, clientIp);
+        return response.StatusCode;
+    }
+
+    private async Task<HttpResponseMessage> SendLoginAsync(HttpClient client, string clientIp)
+    {
+        using HttpRequestMessage request = new(HttpMethod.Post, new Uri(AuthEndpoint, UriKind.Relative))
+        {
+            Content = JsonContent.Create(new { email = "nobody@example.com", password = "not-the-password" }),
+        };
         request.Headers.Add(TestPipelineStartupFilter.RemoteIpHeader, clientIp);
         return await client.SendAsync(request, CancellationToken);
     }

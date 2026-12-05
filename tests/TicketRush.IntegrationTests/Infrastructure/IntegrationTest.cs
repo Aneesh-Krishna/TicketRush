@@ -10,10 +10,12 @@ public abstract class IntegrationTest : IAsyncLifetime
 {
     private readonly PostgresFixture _postgres;
 
-    protected IntegrationTest(PostgresFixture postgres)
+    /// <param name="settings">Extra configuration for <see cref="Factory"/>, e.g. a higher rate limit for a class
+    /// that makes many auth requests.</param>
+    protected IntegrationTest(PostgresFixture postgres, IReadOnlyDictionary<string, string?>? settings = null)
     {
         _postgres = postgres;
-        Factory = new TicketRushApiFactory(postgres.ConnectionString);
+        Factory = new TicketRushApiFactory(postgres.ConnectionString, settings);
     }
 
     protected TicketRushApiFactory Factory { get; }

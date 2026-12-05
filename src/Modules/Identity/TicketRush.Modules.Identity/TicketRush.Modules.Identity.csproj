@@ -16,6 +16,15 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- UserStore/RoleStore and the IdentityDbContext base class (users, roles, claims, logins, tokens). -->
+    <PackageReference Include="Microsoft.AspNetCore.Identity.EntityFrameworkCore" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="TicketRush.Modules.Identity.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
     <!-- Only for `dotnet ef` (this project holds the module's migrations). EF Core itself comes from BuildingBlocks. -->
     <PackageReference Include="Microsoft.EntityFrameworkCore.Design">
       <PrivateAssets>all</PrivateAssets>

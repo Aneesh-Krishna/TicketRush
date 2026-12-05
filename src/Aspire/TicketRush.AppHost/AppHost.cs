@@ -49,9 +49,26 @@ var rabbitmq = builder.AddRabbitMQ("rabbitmq")
 var seq = builder.AddSeq("seq")
     .WithLifetime(ContainerLifetime.Persistent);
 
-// Applies every module's migrations as ticketrush_migrator, then exits.
+// Mailpit: a fake SMTP server that keeps every email and shows it in a web UI (the "http" endpoint in the dashboard).
+// Nothing it receives ever leaves the machine, so confirmation and reset links can be clicked safely in development.
+// Plain image (not a hosting package): two ports, no client library, nothing else to pull in.
+var mailpit = builder.AddContainer("mailpit", "axllent/mailpit", "v1.34")
+    .WithHttpEndpoint(targetPort: 8025, name: "http")
+    .WithEndpoint(targetPort: 1025, name: "smtp")
+    .WithLifetime(ContainerLifetime.Persistent);
+var smtp = mailpit.GetEndpoint("smtp");
+
+// The first admin, created by the migrator (Identity:BootstrapAdmin). The password is a secret parameter, generated on
+// first run and kept in this project's user secrets: read it with `dotnet user-secrets list`, or set your own with
+// `dotnet user-secrets set Parameters:identity-admin-password <value>` (at least 12 characters).
+var adminEmail = builder.AddParameter("identity-admin-email", "admin@ticketrush.local");
+var adminPassword = builder.AddParameter("identity-admin-password", StrongPassword(), secret: true, persist: true);
+
+// Applies every module's migrations as ticketrush_migrator, bootstraps the first admin, then exits.
 var migrator = builder.AddDotnetProject("migrator", "../TicketRush.MigrationService/TicketRush.MigrationService.csproj")
     .WithReference(migratorConnection)
+    .WithEnvironment("Identity__BootstrapAdmin__Email", adminEmail)
+    .WithEnvironment("Identity__BootstrapAdmin__Password", adminPassword)
     .WaitFor(db);
 
 // The Api connects as ticketrush_app (no DDL), and starts only after the migrator exited with code 0.
@@ -60,7 +77,12 @@ builder.AddDotnetProject("api", "../../Api/TicketRush.Api/TicketRush.Api.csproj"
     .WaitForCompletion(migrator)
     .WithReference(redis).WaitFor(redis)
     .WithReference(rabbitmq).WaitFor(rabbitmq)
-    .WithReference(seq).WaitFor(seq);
+    .WithReference(seq).WaitFor(seq)
+    // Account emails go to Mailpit, which speaks plain SMTP (EmailOptions defaults to STARTTLS everywhere else).
+    .WithEnvironment("Email__SmtpHost", smtp.Property(EndpointProperty.Host))
+    .WithEnvironment("Email__SmtpPort", smtp.Property(EndpointProperty.Port))
+    .WithEnvironment("Email__Security", "None")
+    .WaitFor(mailpit);
 
 builder.Build().Run();
 

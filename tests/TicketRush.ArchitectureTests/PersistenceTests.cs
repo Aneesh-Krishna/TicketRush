@@ -65,6 +65,7 @@ public class PersistenceTests
             publicEntities.AddRange(dbContext.Model.GetEntityTypes()
                 .Where(entity => !entity.HasSharedClrType) // property-bag entities use Dictionary<string, object>
                 .Select(entity => entity.ClrType)
+                .Where(IsOurs)
                 .Where(IsVisibleOutside)
                 .Select(type => $"{type.FullName} (in {contextType.Name})"));
         }
@@ -123,6 +124,11 @@ public class PersistenceTests
         MethodInfo create = factoryInterface.GetMethod(nameof(IDesignTimeDbContextFactory<DbContext>.CreateDbContext))!;
         return (DbContext)create.Invoke(factory, [Array.Empty<string>()])!;
     }
+
+    // Entity classes we wrote. ASP.NET Core Identity maps its own public classes (IdentityRole<Guid>,
+    // IdentityUserClaim<Guid>, ...) in the Identity module; they can't be made internal, and exposing them reveals
+    // nothing of ours: the DbContext that reads them is still internal. Our own entities (AppUser) are still checked.
+    private static bool IsOurs(Type type) => type.Assembly.GetName().Name!.StartsWith("TicketRush.", StringComparison.Ordinal);
 
     // Public, or nested public inside a public type: visible to other assemblies.
     private static bool IsVisibleOutside(Type type) => type.IsVisible;

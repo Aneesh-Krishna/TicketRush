@@ -92,7 +92,13 @@ public sealed class PostgresFixture : IAsyncLifetime
             _respawner = await Respawner.CreateAsync(connection, new RespawnerOptions
             {
                 DbAdapter = DbAdapter.Postgres,
-                TablesToIgnore = [new Table(MigrationsHistoryTable)], // no schema given: ignored in every module's schema
+                TablesToIgnore =
+                [
+                    new Table(MigrationsHistoryTable), // no schema given: ignored in every module's schema
+
+                    // Reference data seeded by migrations (HasData): it exists in every real database, so it stays.
+                    new Table("identity", "roles"),
+                ],
             });
         }
     }
