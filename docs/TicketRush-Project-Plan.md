@@ -224,8 +224,8 @@ Also learn: why an index on a low-cardinality column alone is useless, why `LIKE
 Phase 4 is where you do the deep tuning, but queries regress every time you add a feature. Set this loop up in Phase 1 and keep it running until the end.
 
 **Always on (set up in Phase 1):**
-- [ ] `pg_stat_statements` enabled in the Postgres container; `auto_explain` logging plans for queries over 50 ms in dev/test.
-- [ ] EF Core logs any command over a threshold as a warning (a `DbCommandInterceptor`), with the endpoint and trace ID attached, so slow SQL shows up in Seq and in traces.
+- [x] `pg_stat_statements` enabled in the Postgres container; `auto_explain` logging plans for queries over 50 ms in dev/test.
+- [x] EF Core logs any command over a threshold as a warning (a `DbCommandInterceptor`), with the endpoint and trace ID attached, so slow SQL shows up in Seq and in traces. (`SlowCommandInterceptor`, `Database:SlowCommandThresholdMs`; the endpoint comes from the query's `TagWith("Module.Feature")` and the trace.)
 - [ ] A metric for DB query duration per endpoint (OpenTelemetry Npgsql instrumentation) on the Grafana dashboard.
 
 **Guards in CI (Phase 2 onward):**
@@ -651,7 +651,7 @@ Step-by-step instructions with the reasoning behind each step: [TicketRush-Setup
 - [ ] Google sign-in via OpenID Connect (authorization code + PKCE), account linking, tests with a fake OIDC provider
 - [ ] OTP login; bearer and HttpOnly-cookie token modes
 - [ ] Markets (tenants): market resolution middleware, per-market settings via the Options pattern, EF Core global query filter by market, feature flags per market
-- [ ] Continuous query optimization "always on" setup: `pg_stat_statements`, `auto_explain`, slow-command interceptor
+- [x] Continuous query optimization "always on" setup: `pg_stat_statements`, `auto_explain`, slow-command interceptor, `TagWith` per slice, `docs/perf/query-review.sql` + first baseline in `docs/perf/metrics.md`
 - [ ] Catalog CRUD: venues, seat maps, events, pricing tiers; organizers can edit only their own events (resource-based authorization)
 - [x] EF Core migrations, one schema per module; extend the architecture tests as modules gain code
 - [ ] Shared integration-test fixture: one Postgres container per test run (Testcontainers), Respawn to reset data, `WebApplicationFactory`

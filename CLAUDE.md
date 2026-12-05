@@ -55,5 +55,6 @@ Check every change against this list before finishing. If a change touches auth,
 ## Code conventions
 - Follow `.editorconfig`; `dotnet format` is the source of truth.
 - Vertical slices (ADR 0002): one folder per feature (endpoint + handler + validator + data access) inside a module. EF Core directly in handlers, no generic repository. Keep module internals `internal`; expose only what `.Contracts` needs.
+- Every EF Core query in a handler is tagged with its slice: `.TagWith("<Module>.<Feature>")` (e.g. `Catalog.GetEvent`), so pg_stat_statements (`docs/perf/query-review.sql`) and slow-command logs point back to it. Never turn on `EnableSensitiveDataLogging`: logs must not carry parameter values.
 - Banned for licensing (ADR 0003): MediatR, AutoMapper, FluentAssertions, MassTransit v9+. Use the hand-written dispatcher, manual mapping, Shouldly or plain xUnit asserts.
 - Significant design decision: add an ADR in `docs/adr/` from `0000-template.md`.

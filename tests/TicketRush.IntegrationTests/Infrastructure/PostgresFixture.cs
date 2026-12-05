@@ -48,6 +48,12 @@ public sealed class PostgresFixture : IAsyncLifetime
     public PostgresFixture()
     {
         _container = new PostgreSqlBuilder(PostgresImage)
+            // Same server settings as the AppHost (its WithArgs), so pg_stat_statements collects here too.
+            .WithCommand(
+                "-c", "shared_preload_libraries=pg_stat_statements,auto_explain",
+                "-c", "pg_stat_statements.track=all",
+                "-c", "auto_explain.log_min_duration=50ms",
+                "-c", "auto_explain.log_analyze=on")
             .WithResourceMapping(
                 DirectoryPath.Of(Path.Combine(AppContext.BaseDirectory, InitScriptsFolder)),
                 DirectoryPath.Of("/docker-entrypoint-initdb.d/"))

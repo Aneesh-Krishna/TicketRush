@@ -33,11 +33,33 @@ public static class ModuleDbContextExtensions
         ArgumentNullException.ThrowIfNull(services);
         ArgumentException.ThrowIfNullOrWhiteSpace(schema);
 
-        services.AddDbContext<TContext>((serviceProvider, options) =>
-            options.UseModuleNpgsql(serviceProvider.GetRequiredService<NpgsqlDataSource>(), schema));
+        services.AddSlowCommandLogging();
+
+        // EnableSensitiveDataLogging stays off on purpose: with it, EF Core's logs (and exceptions) would contain
+        // parameter values, which can be emails, names or tokens.
+        services.AddDbContext<TContext>((serviceProvider, options) => options
+            .UseModuleNpgsql(serviceProvider.GetRequiredService<NpgsqlDataSource>(), schema)
+            .AddInterceptors(serviceProvider.GetRequiredService<SlowCommandInterceptor>()));
 
         services.AddSingleton<IModuleDatabase>(new ModuleDatabase<TContext>(schema));
         return services;
+    }
+
+    // Once per host, however many modules register a DbContext: the Database settings (validated at startup)
+    // and the one SlowCommandInterceptor every module's DbContext shares.
+    private static void AddSlowCommandLogging(this IServiceCollection services)
+    {
+        if (services.Any(service => service.ServiceType == typeof(SlowCommandInterceptor)))
+        {
+            return;
+        }
+
+        services.AddOptions<DatabaseOptions>()
+            .BindConfiguration(DatabaseOptions.SectionName)
+            .ValidateDataAnnotations()
+            .ValidateOnStart();
+
+        services.AddSingleton<SlowCommandInterceptor>();
     }
 
     /// <summary>Npgsql + snake_case + a migrations history table inside <paramref name="schema"/>.</summary>

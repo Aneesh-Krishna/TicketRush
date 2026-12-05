@@ -16,6 +16,9 @@ public interface IModuleDatabase
     /// <summary>The Postgres schema the module owns.</summary>
     string Schema { get; }
 
+    /// <summary>The (internal) DbContext type. Resolve it from a scope to check how every module's context is configured.</summary>
+    Type ContextType { get; }
+
     /// <summary>Applies the module's pending migrations, in a scope of its own.</summary>
     Task MigrateAsync(IServiceProvider services, CancellationToken cancellationToken);
 }
@@ -26,6 +29,8 @@ internal sealed class ModuleDatabase<TContext>(string schema) : IModuleDatabase
     public string Name => typeof(TContext).Name;
 
     public string Schema => schema;
+
+    public Type ContextType => typeof(TContext);
 
     public async Task MigrateAsync(IServiceProvider services, CancellationToken cancellationToken)
     {

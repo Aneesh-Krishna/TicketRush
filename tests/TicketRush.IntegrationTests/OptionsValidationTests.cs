@@ -35,4 +35,17 @@ public sealed class OptionsValidationTests(PostgresFixture postgres)
 
         error.Message.ShouldContain("ManagementPort");
     }
+
+    [Fact]
+    public async Task Negative_slow_command_threshold_fails_at_startup()
+    {
+        await using TicketRushApiFactory factory = new(postgres.ConnectionString, new Dictionary<string, string?>
+        {
+            ["Database:SlowCommandThresholdMs"] = "-1",
+        });
+
+        OptionsValidationException error = Should.Throw<OptionsValidationException>(() => factory.CreateClient());
+
+        error.Message.ShouldContain("SlowCommandThresholdMs");
+    }
 }
