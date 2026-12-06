@@ -294,6 +294,48 @@ namespace TicketRush.Modules.Identity.Data.Migrations
                     b.ToTable("users", "identity");
                 });
 
+            modelBuilder.Entity("TicketRush.Modules.Identity.Data.ExternalLoginCode", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<byte[]>("CodeHash")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("bytea")
+                        .HasColumnName("code_hash");
+
+                    b.Property<DateTimeOffset?>("ConsumedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("consumed_at");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<DateTimeOffset>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("expires_at");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_external_login_codes");
+
+                    b.HasIndex("CodeHash")
+                        .IsUnique()
+                        .HasDatabaseName("ix_external_login_codes_code_hash");
+
+                    b.HasIndex("UserId")
+                        .HasDatabaseName("ix_external_login_codes_user_id");
+
+                    b.ToTable("external_login_codes", "identity");
+                });
+
             modelBuilder.Entity("TicketRush.Modules.Identity.Data.OtpCode", b =>
                 {
                     b.Property<Guid>("Id")
@@ -455,6 +497,16 @@ namespace TicketRush.Modules.Identity.Data.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_user_tokens_users_user_id");
+                });
+
+            modelBuilder.Entity("TicketRush.Modules.Identity.Data.ExternalLoginCode", b =>
+                {
+                    b.HasOne("TicketRush.Modules.Identity.Data.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_external_login_codes_users_user_id");
                 });
 
             modelBuilder.Entity("TicketRush.Modules.Identity.Data.OtpCode", b =>

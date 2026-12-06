@@ -19,8 +19,9 @@ namespace TicketRush.IntegrationTests.Identity;
 /// and checks the database and the audit log as the app role. The auth rate limit (5 a minute per IP) is raised for
 /// these classes, because one scenario can take a dozen requests; RateLimitingTests covers the limit itself.
 /// </summary>
-public abstract class IdentityTest(PostgresFixture postgres)
-    : IntegrationTest(postgres, new Dictionary<string, string?> { ["RateLimiting:AuthPermitLimit"] = "1000" })
+/// <param name="settings">Extra configuration on top of the raised rate limit.</param>
+public abstract class IdentityTest(PostgresFixture postgres, IReadOnlyDictionary<string, string?>? settings = null)
+    : IntegrationTest(postgres, WithHighAuthLimit(settings))
 {
     public const string Password = "correct horse battery staple";
     public const string NewPassword = "a different long passphrase";
@@ -31,6 +32,17 @@ public abstract class IdentityTest(PostgresFixture postgres)
     private HttpClient? _httpsClient;
 
     protected PostgresFixture Postgres { get; } = postgres;
+
+    private static Dictionary<string, string?> WithHighAuthLimit(IReadOnlyDictionary<string, string?>? settings)
+    {
+        Dictionary<string, string?> all = new(StringComparer.OrdinalIgnoreCase) { ["RateLimiting:AuthPermitLimit"] = "1000" };
+        foreach ((string key, string? value) in settings ?? new Dictionary<string, string?>())
+        {
+            all[key] = value;
+        }
+
+        return all;
+    }
 
     protected HttpClient Client => _client ??= Factory.CreateClient();
 

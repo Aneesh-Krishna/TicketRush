@@ -19,6 +19,8 @@ internal sealed class IdentityDbContext(DbContextOptions<IdentityDbContext> opti
 
     public DbSet<OtpCode> OtpCodes => Set<OtpCode>();
 
+    public DbSet<ExternalLoginCode> ExternalLoginCodes => Set<ExternalLoginCode>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         // Identity's tables, keys and indexes first; everything below adjusts them.

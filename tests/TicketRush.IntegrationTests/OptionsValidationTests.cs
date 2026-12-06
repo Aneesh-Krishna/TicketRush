@@ -51,6 +51,22 @@ public sealed class OptionsValidationTests(PostgresFixture postgres)
         error.Message.ShouldContain("SlowCommandThresholdMs");
     }
 
+    [Theory]
+    [InlineData("Identity:Google:ClientId", "ClientId")]
+    [InlineData("Identity:Google:ClientSecret", "ClientSecret")]
+    [InlineData("Identity:Google:AllowedReturnUrls:0", "AllowedReturnUrls")]
+    public async Task Missing_google_setting_fails_at_startup(string key, string expected)
+    {
+        await using TicketRushApiFactory factory = new(postgres.ConnectionString, new Dictionary<string, string?>
+        {
+            [key] = null,
+        });
+
+        OptionsValidationException error = Should.Throw<OptionsValidationException>(() => factory.CreateClient());
+
+        error.Message.ShouldContain(expected);
+    }
+
     [Fact]
     public async Task Missing_account_link_base_url_fails_at_startup()
     {

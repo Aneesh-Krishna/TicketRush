@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Security.Cryptography;
 
+using Microsoft.AspNetCore.Authentication.OpenIdConnect;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
@@ -46,10 +47,19 @@ public sealed class TicketRushApiFactory(string connectionString, IReadOnlyDicti
     /// </summary>
     public static string JwtSigningKeyPem { get; } = NewSigningKeyPem();
 
+    /// <summary>The one return URL the tests allow for Google sign-in (Identity:Google:AllowedReturnUrls).</summary>
+    public const string GoogleReturnUrl = AllowedOrigin + "/auth/google";
+
     /// <summary>The OTP HMAC pepper (32 random bytes, Base64), new for every test run.</summary>
     public static string OtpPepper { get; } = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32));
 
     public FakeTimeProvider TimeProvider { get; } = new(StartTime);
+
+    // Started only by the tests that sign in with Google; most tests never touch it.
+    private readonly Lazy<FakeOidcProvider> _oidc = new(() => new FakeOidcProvider());
+
+    /// <summary>The fake Google. The Api's OIDC back channel always goes here, so no test can ever call the real one.</summary>
+    public FakeOidcProvider Oidc => _oidc.Value;
 
     /// <summary>Every log event the Api writes, after PII masking.</summary>
     public InMemoryLogSink Logs { get; } = new();
@@ -96,6 +106,12 @@ public sealed class TicketRushApiFactory(string connectionString, IReadOnlyDicti
             // OTP hashes: a throwaway pepper, new every run.
             ["Identity:Otp:Pepper"] = OtpPepper,
 
+            // Google sign-in: fake client credentials (startup requires them) and the one allowed return URL. The
+            // fake issuer's MetadataAddress is set only by the Google tests (Identity:Google:MetadataAddress).
+            ["Identity:Google:ClientId"] = FakeOidcProvider.ClientId,
+            ["Identity:Google:ClientSecret"] = FakeOidcProvider.ClientSecret,
+            ["Identity:Google:AllowedReturnUrls:0"] = GoogleReturnUrl,
+
             // Seq isn't running in tests; its health check would make /health report Unhealthy.
             ["Aspire:Seq:DisableHealthChecks"] = "true",
 
@@ -129,7 +145,20 @@ public sealed class TicketRushApiFactory(string connectionString, IReadOnlyDicti
             services.RemoveAll<IEmailSender>();
             services.AddSingleton<IEmailSender>(Emails);
             services.AddSingleton<IStartupFilter, TestPipelineStartupFilter>();
+
+            // Discovery, JWKS and token requests of the "google" OIDC handler go to the in-memory fake issuer.
+            // Configure (not PostConfigure): the handler's own PostConfigure builds its HttpClient from this handler.
+            services.Configure<OpenIdConnectOptions>("google", options => options.BackchannelHttpHandler = Oidc.Handler);
         });
+    }
+
+    public override async ValueTask DisposeAsync()
+    {
+        await base.DisposeAsync();
+        if (_oidc.IsValueCreated)
+        {
+            await _oidc.Value.DisposeAsync();
+        }
     }
 
     private static string NewSigningKeyPem()

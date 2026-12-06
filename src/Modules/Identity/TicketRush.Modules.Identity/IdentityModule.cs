@@ -15,10 +15,14 @@ using TicketRush.BuildingBlocks.Persistence;
 using TicketRush.Modules.Identity.Accounts;
 using TicketRush.Modules.Identity.Contracts;
 using TicketRush.Modules.Identity.Data;
+using TicketRush.Modules.Identity.External;
 using TicketRush.Modules.Identity.Features.Antiforgery;
 using TicketRush.Modules.Identity.Features.ChangePassword;
 using TicketRush.Modules.Identity.Features.ConfirmEmail;
+using TicketRush.Modules.Identity.Features.ExternalExchange;
 using TicketRush.Modules.Identity.Features.ForgotPassword;
+using TicketRush.Modules.Identity.Features.GoogleSignIn;
+using TicketRush.Modules.Identity.Features.LinkGoogle;
 using TicketRush.Modules.Identity.Features.Login;
 using TicketRush.Modules.Identity.Features.Logout;
 using TicketRush.Modules.Identity.Features.Refresh;
@@ -26,6 +30,8 @@ using TicketRush.Modules.Identity.Features.Register;
 using TicketRush.Modules.Identity.Features.RequestOtp;
 using TicketRush.Modules.Identity.Features.ResendConfirmation;
 using TicketRush.Modules.Identity.Features.ResetPassword;
+using TicketRush.Modules.Identity.Features.SetPassword;
+using TicketRush.Modules.Identity.Features.UnlinkGoogle;
 using TicketRush.Modules.Identity.Features.VerifyOtp;
 using TicketRush.Modules.Identity.Otp;
 using TicketRush.Modules.Identity.Seeding;
@@ -40,7 +46,8 @@ public static class IdentityModule
 
     /// <summary>
     /// Everything the Api needs: Identity (users, roles, lockout, tokens), the account slices, the links in account
-    /// emails, JWT issuing and the JWT bearer authentication scheme, and the Organizer/Admin policies. Needs
+    /// emails, JWT issuing and the JWT bearer authentication scheme, Google sign-in (the "google" OpenID Connect
+    /// scheme and its "External" cookie), and the Organizer/Admin policies. Needs
     /// <c>AddAuditLog()</c> and <c>AddEmail()</c> from the host, which also picks the default authentication scheme.
     /// </summary>
     public static IServiceCollection AddIdentityModule(this IServiceCollection services, IConfiguration configuration)
@@ -64,6 +71,8 @@ public static class IdentityModule
 
         services.AddJwtTokens();
         services.AddOtp();
+        services.AddExternalAuthentication();
+        services.AddScoped<ExternalLoginCodes>();
 
         services.AddAuthorizationBuilder()
             .AddPolicy(AppPolicies.Organizer, policy => policy
@@ -85,6 +94,10 @@ public static class IdentityModule
         services.AddScoped<ChangePasswordHandler>();
         services.AddScoped<RequestOtpHandler>();
         services.AddScoped<VerifyOtpHandler>();
+        services.AddScoped<GoogleCallbackHandler>();
+        services.AddScoped<ExternalExchangeHandler>();
+        services.AddScoped<UnlinkGoogleHandler>();
+        services.AddScoped<SetPasswordHandler>();
 
         return services;
     }
@@ -236,6 +249,11 @@ public static class IdentityModule
         group.MapAntiforgery();
         group.MapRequestOtp();
         group.MapVerifyOtp();
+        group.MapGoogleSignIn();
+        group.MapExternalExchange();
+        group.MapLinkGoogle();
+        group.MapUnlinkGoogle();
+        group.MapSetPassword();
 
         return endpoints;
     }

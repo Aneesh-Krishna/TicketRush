@@ -43,6 +43,30 @@ internal static class AccountErrors
     public static readonly Error OtpRateLimited =
         Error.TooManyRequests("identity.otp_rate_limited", "Too many attempts. Wait a few minutes, then request a new code.");
 
+    /// <summary>The returnUrl of a Google sign-in or link is not on Identity:Google:AllowedReturnUrls.</summary>
+    public static readonly Error InvalidReturnUrl =
+        Error.Validation("identity.invalid_return_url", "The return URL is not allowed.");
+
+    /// <summary>The callback ran without a valid External cookie (expired after 5 minutes, or opened directly).</summary>
+    public static readonly Error ExternalSignInExpired =
+        Error.Validation("identity.external_sign_in_expired", "The Google sign-in expired or was not started here. Start again.");
+
+    /// <summary>The one exchange failure: unknown, malformed, expired and used codes all return this.</summary>
+    public static readonly Error InvalidExchangeCode =
+        Error.Unauthorized("identity.invalid_exchange_code", "The sign-in code is invalid or has expired. Sign in again.");
+
+    /// <summary>Unlink: the user has no login with this provider.</summary>
+    public static readonly Error ExternalLoginNotFound =
+        Error.NotFound("identity.external_login_not_found", "No Google account is linked.");
+
+    /// <summary>Unlink: removing this login would leave the account with no way to sign in.</summary>
+    public static readonly Error LastSignInMethod =
+        Error.Conflict("identity.last_sign_in_method", "This is your only way to sign in. Set a password first.");
+
+    /// <summary>Set password: the account already has one (use change-password).</summary>
+    public static readonly Error PasswordAlreadySet =
+        Error.Conflict("identity.password_already_set", "This account already has a password. Use change-password instead.");
+
     public static Error WeakPassword(IdentityResult result) =>
         Error.Validation("identity.weak_password", string.Join(" ", result.Errors.Select(error => error.Description)));
 }

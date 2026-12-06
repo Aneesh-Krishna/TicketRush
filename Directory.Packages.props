@@ -49,6 +49,8 @@
   <ItemGroup Label="Auth">
     <!-- JWT bearer validation; brings Microsoft.IdentityModel.JsonWebTokens, which also signs the tokens. Same 10.0.x patch as ASP.NET Core. -->
     <PackageVersion Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="10.0.15" />
+    <!-- Google sign-in through the generic OpenID Connect handler (code + PKCE), not AddGoogle (ADR-0010). MIT. -->
+    <PackageVersion Include="Microsoft.AspNetCore.Authentication.OpenIdConnect" Version="10.0.15" />
   </ItemGroup>
 
   <ItemGroup Label="Email">

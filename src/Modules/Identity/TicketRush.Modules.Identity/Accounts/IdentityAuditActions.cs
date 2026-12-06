@@ -53,6 +53,31 @@ internal static class IdentityAuditActions
     /// </summary>
     public const string OtpLogin = "identity.otp_login";
 
+    /// <summary>
+    /// A Google sign-in reached a decision. Success (a one-time code was issued); Failure (the OIDC callback failed:
+    /// bad state, nonce, token, or the user cancelled; or Google didn't verify the email); Denied (a local account
+    /// already has the email, so linking is required; or the account is locked out).
+    /// </summary>
+    public const string ExternalLogin = "identity.external_login";
+
+    /// <summary>A Google sign-in created a new account (no password). Success only.</summary>
+    public const string ExternalAccountCreated = "identity.external_account_created";
+
+    /// <summary>
+    /// A signed-in user linked Google. Success, or Denied (that Google account belongs to another user, or the user
+    /// already has a different Google account linked).
+    /// </summary>
+    public const string ExternalLoginLinked = "identity.external_login_linked";
+
+    /// <summary>A user removed their Google login. Success, or Denied (it was their last way to sign in).</summary>
+    public const string ExternalLoginUnlinked = "identity.external_login_unlinked";
+
+    /// <summary>The web app exchanged a one-time code for tokens. Success, or Failure (unknown, expired or used code).</summary>
+    public const string ExternalCodeExchange = "identity.external_code_exchange";
+
+    /// <summary>A user without a password (created through Google) set one. Success, or Failure (weak or already set).</summary>
+    public const string PasswordSet = "identity.password_set";
+
     /// <summary>The migrator made the configured account the first admin.</summary>
     public const string AdminBootstrapped = "identity.admin_bootstrapped";
 

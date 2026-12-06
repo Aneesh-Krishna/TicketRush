@@ -79,6 +79,15 @@ var jwtSigningKey = builder.AddParameter("identity-jwt-signing-key", new EcP256P
 // otp_codes table is useless without it. Rotating it only invalidates codes issued in the last 5 minutes.
 var otpPepper = builder.AddParameter("identity-otp-pepper", new RandomBase64Default(), secret: true, persist: true);
 
+// Google sign-in (Identity:Google:ClientId / ClientSecret): the OAuth client from the Google Cloud console, with
+// https://localhost:<api port>/signin-oidc as an authorized redirect URI. No defaults: on first run the dashboard asks
+// for them and saves them in this project's user secrets, or set them yourself:
+//   dotnet user-secrets set Parameters:google-client-id <id>
+//   dotnet user-secrets set Parameters:google-client-secret <secret>
+// Never in appsettings.json. The Api refuses to start without them.
+var googleClientId = builder.AddParameter("google-client-id", secret: true);
+var googleClientSecret = builder.AddParameter("google-client-secret", secret: true);
+
 // Applies every module's migrations as ticketrush_migrator, bootstraps the first admin, then exits.
 var migrator = builder.AddDotnetProject("migrator", "../TicketRush.MigrationService/TicketRush.MigrationService.csproj")
     .WithReference(migratorConnection)
@@ -99,6 +108,8 @@ builder.AddDotnetProject("api", "../../Api/TicketRush.Api/TicketRush.Api.csproj"
     .WithEnvironment("Email__Security", "None")
     .WithEnvironment("Identity__Jwt__SigningKey", jwtSigningKey)
     .WithEnvironment("Identity__Otp__Pepper", otpPepper)
+    .WithEnvironment("Identity__Google__ClientId", googleClientId)
+    .WithEnvironment("Identity__Google__ClientSecret", googleClientSecret)
     .WaitFor(mailpit);
 
 builder.Build().Run();
