@@ -6,6 +6,11 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.AspNetCore.Routing.Patterns;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
+using Microsoft.FeatureManagement;
+
+using TicketRush.BuildingBlocks.Markets;
 
 namespace TicketRush.IntegrationTests.Infrastructure;
 
@@ -41,6 +46,12 @@ internal sealed class TestPipelineStartupFilter : IStartupFilter
     /// <summary>Endpoint that requires the Admin policy. Returns 200 if allowed.</summary>
     public const string AdminPath = "/__test/admin";
 
+    /// <summary>Anonymous endpoint that returns "{market} {currency}": the request's market and one of its settings.</summary>
+    public const string MarketPath = "/__test/market";
+
+    /// <summary>Anonymous endpoint that returns "on" or "off": the WaitingRoom flag for the request's market.</summary>
+    public const string WaitingRoomPath = "/__test/waiting-room";
+
     /// <summary>The exception message. Tests check it is logged but never sent to the client.</summary>
     public const string ExceptionMessage = "Npgsql: password authentication failed for user 'ticketrush_admin' at 10.0.3.7";
 
@@ -67,6 +78,26 @@ internal sealed class TestPipelineStartupFilter : IStartupFilter
             AdminPath,
             context => context.Response.WriteAsync("admin", context.RequestAborted),
             new AuthorizeAttribute(TicketRush.Modules.Identity.Contracts.AppPolicies.Admin)),
+
+        [MarketPath] = CreateEndpoint(
+            MarketPath,
+            context =>
+            {
+                string market = context.RequestServices.GetRequiredService<IMarketContext>().Current ?? "none";
+                string currency = context.RequestServices.GetRequiredService<IOptionsMonitor<MarketOptions>>().Get(market).Currency;
+                return context.Response.WriteAsync($"{market} {currency}", context.RequestAborted);
+            },
+            new AllowAnonymousAttribute()),
+
+        [WaitingRoomPath] = CreateEndpoint(
+            WaitingRoomPath,
+            async context =>
+            {
+                IFeatureManagerSnapshot features = context.RequestServices.GetRequiredService<IFeatureManagerSnapshot>();
+                bool enabled = await features.IsEnabledAsync(MarketFeatures.WaitingRoom, context.RequestAborted);
+                await context.Response.WriteAsync(enabled ? "on" : "off", context.RequestAborted);
+            },
+            new AllowAnonymousAttribute()),
     };
 
     public Action<IApplicationBuilder> Configure(Action<IApplicationBuilder> next) => app =>

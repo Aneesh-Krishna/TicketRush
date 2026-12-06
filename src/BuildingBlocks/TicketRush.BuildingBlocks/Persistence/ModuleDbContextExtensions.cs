@@ -1,7 +1,10 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 
 using Npgsql;
+
+using TicketRush.BuildingBlocks.Markets;
 
 namespace TicketRush.BuildingBlocks.Persistence;
 
@@ -35,11 +38,19 @@ public static class ModuleDbContextExtensions
 
         services.AddSlowCommandLogging();
 
+        // Every module context can depend on IMarketContext (even in the migrator, which sets no market), and every
+        // one gets the interceptor that stamps and guards MarketId on IMarketScoped entities. It does nothing for a
+        // context without such entities.
+        services.AddMarketContext();
+        services.TryAddSingleton<MarketSaveChangesInterceptor>();
+
         // EnableSensitiveDataLogging stays off on purpose: with it, EF Core's logs (and exceptions) would contain
         // parameter values, which can be emails, names or tokens.
         services.AddDbContext<TContext>((serviceProvider, options) => options
             .UseModuleNpgsql(serviceProvider.GetRequiredService<NpgsqlDataSource>(), schema)
-            .AddInterceptors(serviceProvider.GetRequiredService<SlowCommandInterceptor>()));
+            .AddInterceptors(
+                serviceProvider.GetRequiredService<SlowCommandInterceptor>(),
+                serviceProvider.GetRequiredService<MarketSaveChangesInterceptor>()));
 
         services.AddSingleton<IModuleDatabase>(new ModuleDatabase<TContext>(schema));
         return services;

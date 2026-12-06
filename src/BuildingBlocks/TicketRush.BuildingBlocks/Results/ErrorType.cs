@@ -20,4 +20,13 @@ public enum ErrorType
 
     /// <summary>The caller has made too many attempts; try again later (429).</summary>
     TooManyRequests,
+
+    /// <summary>
+    /// The caller's precondition does not hold: the <c>If-Match</c> ETag is not the current version, because someone
+    /// changed the resource since the caller read it (412).
+    /// </summary>
+    PreconditionFailed,
+
+    /// <summary>The request must be conditional (carry <c>If-Match</c>) and is not (428).</summary>
+    PreconditionRequired,
 }

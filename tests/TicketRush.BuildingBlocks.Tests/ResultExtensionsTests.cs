@@ -12,6 +12,7 @@ public sealed class ResultExtensionsTests
     [InlineData(ErrorType.Conflict, 409, "Conflict")]
     [InlineData(ErrorType.Unauthorized, 401, "Unauthorized")]
     [InlineData(ErrorType.Forbidden, 403, "Forbidden")]
+    [InlineData(ErrorType.PreconditionFailed, 412, "Precondition Failed")]
     public void ToProblem_maps_error_type_to_status_code_and_title(ErrorType type, int status, string title)
     {
         ProblemHttpResult problem = new Error("module.code", "Safe message.", type).ToProblem();
@@ -32,6 +33,16 @@ public sealed class ResultExtensionsTests
         problem.StatusCode.ShouldBe(429);
         problem.ProblemDetails.Title.ShouldBe("Too Many Requests");
         problem.ProblemDetails.Type.ShouldBe("https://tools.ietf.org/html/rfc6585#section-4");
+    }
+
+    [Fact]
+    public void ToProblem_maps_precondition_required_to_428_with_the_rfc_6585_type()
+    {
+        ProblemHttpResult problem = Error.PreconditionRequired("module.if_match_required", "Send If-Match.").ToProblem();
+
+        problem.StatusCode.ShouldBe(428);
+        problem.ProblemDetails.Title.ShouldBe("Precondition Required");
+        problem.ProblemDetails.Type.ShouldBe("https://tools.ietf.org/html/rfc6585#section-3");
     }
 
     [Fact]

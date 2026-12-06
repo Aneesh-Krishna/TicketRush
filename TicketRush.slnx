@@ -24,6 +24,7 @@
     <Project Path="tests/TicketRush.ArchitectureTests/TicketRush.ArchitectureTests.csproj" />
     <Project Path="tests/TicketRush.BuildingBlocks.Tests/TicketRush.BuildingBlocks.Tests.csproj" />
     <Project Path="tests/TicketRush.IntegrationTests/TicketRush.IntegrationTests.csproj" />
+    <Project Path="tests/TicketRush.Modules.Catalog.Tests/TicketRush.Modules.Catalog.Tests.csproj" />
     <Project Path="tests/TicketRush.Modules.Identity.Tests/TicketRush.Modules.Identity.Tests.csproj" />
   </Folder>
 </Solution>

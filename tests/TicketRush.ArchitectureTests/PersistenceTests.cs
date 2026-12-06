@@ -2,6 +2,9 @@ using System.Reflection;
 
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Design;
+using Microsoft.EntityFrameworkCore.Metadata;
+
+using TicketRush.BuildingBlocks.Markets;
 
 namespace TicketRush.ArchitectureTests;
 
@@ -75,6 +78,28 @@ public class PersistenceTests
     }
 
     [Theory]
+    [MemberData(nameof(AssembliesWithData))]
+    public void Market_scoped_entities_have_the_market_query_filter(string assemblyName)
+    {
+        // Without the filter, an IMarketScoped entity would be readable from every market. The interceptor still
+        // guards writes, so this is the read-side check: ApplyMarketQueryFilters(this) must be in OnModelCreating.
+        List<string> unfiltered = [];
+        foreach ((Type contextType, Func<DbContext> create) in DesignTimeFactories(TicketRushAssemblies.Get(assemblyName)))
+        {
+            using DbContext dbContext = create();
+            unfiltered.AddRange(dbContext.Model.GetEntityTypes()
+                .Where(entity => entity.BaseType is null && !entity.IsOwned())
+                .Where(entity => entity.ClrType.IsAssignableTo(typeof(IMarketScoped)))
+                .Where(entity => !HasMarketFilter(entity) || dbContext is not IMarketScopedDbContext)
+                .Select(entity => $"{entity.ClrType.FullName} (in {contextType.Name})"));
+        }
+
+        Assert.True(unfiltered.Count == 0,
+            $"{assemblyName} has market-scoped entities without the \"{MarketModelBuilderExtensions.FilterName}\" query filter: " +
+            $"{string.Join(", ", unfiltered)}. Implement IMarketScopedDbContext and call modelBuilder.ApplyMarketQueryFilters(this) last in OnModelCreating.");
+    }
+
+    [Theory]
     [MemberData(nameof(ContractsAssemblies))]
     public void Contracts_do_not_reference_EF_Core(string assemblyName)
     {
@@ -106,6 +131,9 @@ public class PersistenceTests
         Assert.True(offending.Length == 0,
             $"{assemblyName} can reach another module's DbContext: {string.Join(", ", offending)}. Use that module's .Contracts.");
     }
+
+    private static bool HasMarketFilter(IEntityType entity) =>
+        entity.GetDeclaredQueryFilters().Any(filter => filter.Key == MarketModelBuilderExtensions.FilterName);
 
     private static Type[] DbContextTypes(Assembly assembly) =>
         assembly.GetTypes().Where(t => t.IsClass && !t.IsAbstract && t.IsAssignableTo(typeof(DbContext))).ToArray();

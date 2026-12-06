@@ -13,11 +13,13 @@ internal static class RateLimitingSetup
     private const string UnknownClient = "unknown";
 
     /// <summary>
-    /// Two layers, both partitioned by client IP (each IP has its own counter):
+    /// Three layers, all partitioned by client IP (each IP has its own counter):
     /// <list type="bullet">
     /// <item>Global limiter: every request, generous. Stops one client from flooding the whole API.</item>
     /// <item><see cref="RateLimitPolicies.Auth"/>: strict, opted into by credential endpoints. Slows down password
     /// guessing and OTP brute force. A request to such an endpoint counts against both limits.</item>
+    /// <item><see cref="RateLimitPolicies.Public"/>: opted into by anonymous read endpoints (event list, venues), which
+    /// anyone can call without an account. Slows down scraping and expensive paging.</item>
     /// </list>
     /// Rejected requests get 429 with Retry-After; UseStatusCodePages adds the ProblemDetails body.
     /// QueueLimit 0: over the limit means rejected now, not parked in memory until a permit frees up.
@@ -47,6 +49,11 @@ internal static class RateLimitingSetup
                     RateLimitPartition.GetFixedWindowLimiter(
                         ClientIp(context),
                         _ => FixedWindow(limits.AuthPermitLimit, limits.AuthWindowSeconds)));
+
+                limiter.AddPolicy(RateLimitPolicies.Public, context =>
+                    RateLimitPartition.GetFixedWindowLimiter(
+                        ClientIp(context),
+                        _ => FixedWindow(limits.PublicPermitLimit, limits.PublicWindowSeconds)));
             });
 
         return services;

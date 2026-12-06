@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore.Design;
 
+using TicketRush.BuildingBlocks.Markets;
 using TicketRush.BuildingBlocks.Persistence;
 
 namespace TicketRush.Modules.Catalog.Data;
@@ -11,5 +12,5 @@ namespace TicketRush.Modules.Catalog.Data;
 internal sealed class CatalogDbContextFactory : IDesignTimeDbContextFactory<CatalogDbContext>
 {
     public CatalogDbContext CreateDbContext(string[] args) =>
-        new(ModuleDbContextExtensions.CreateDesignTimeOptions<CatalogDbContext>(CatalogDbContext.Schema));
+        new(ModuleDbContextExtensions.CreateDesignTimeOptions<CatalogDbContext>(CatalogDbContext.Schema), new MarketContext()); // no market: design time only builds the model
 }

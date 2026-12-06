@@ -245,4 +245,62 @@ public sealed class OptionsValidationTests(PostgresFixture postgres)
 
         error.Message.ShouldContain(setting.Split(':')[^1]);
     }
+
+    [Theory]
+    [InlineData("Markets:IN:Currency", "inr", "Markets:IN:Currency")]
+    [InlineData("Markets:IN:Currency", "RUPEE", "Markets:IN:Currency")]
+    [InlineData("Markets:UK:TimeZone", "Mars/Olympus_Mons", "Markets:UK:TimeZone")]
+    [InlineData("Markets:US:MaxTicketsPerOrder", "0", "Markets:US:MaxTicketsPerOrder")]
+    [InlineData("Markets:US:MaxTicketsPerOrder", "51", "Markets:US:MaxTicketsPerOrder")]
+    public async Task Invalid_market_setting_fails_at_startup_naming_the_market(string key, string value, string expected)
+    {
+        await using TicketRushApiFactory factory = new(postgres.ConnectionString, new Dictionary<string, string?> { [key] = value });
+
+        OptionsValidationException error = Should.Throw<OptionsValidationException>(() => factory.CreateClient());
+
+        error.Message.ShouldContain(expected);
+    }
+
+    [Fact]
+    public async Task New_market_without_settings_fails_at_startup()
+    {
+        // A market exists as soon as its section does; every one is validated, not just the first one used.
+        await using TicketRushApiFactory factory = new(postgres.ConnectionString, new Dictionary<string, string?>
+        {
+            ["Markets:DE:Currency"] = "EUR",
+        });
+
+        OptionsValidationException error = Should.Throw<OptionsValidationException>(() => factory.CreateClient());
+
+        error.Message.ShouldContain("Markets:DE:TimeZone");
+        error.Message.ShouldContain("Markets:DE:MaxTicketsPerOrder");
+    }
+
+    [Fact]
+    public async Task Malformed_market_code_fails_at_startup()
+    {
+        await using TicketRushApiFactory factory = new(postgres.ConnectionString, new Dictionary<string, string?>
+        {
+            ["Markets:india:Currency"] = "INR",
+            ["Markets:india:TimeZone"] = "Asia/Kolkata",
+            ["Markets:india:MaxTicketsPerOrder"] = "10",
+        });
+
+        OptionsValidationException error = Should.Throw<OptionsValidationException>(() => factory.CreateClient());
+
+        error.Message.ShouldContain("Markets:india is not a valid market code");
+    }
+
+    [Fact]
+    public async Task Host_mapped_to_unknown_market_fails_at_startup()
+    {
+        await using TicketRushApiFactory factory = new(postgres.ConnectionString, new Dictionary<string, string?>
+        {
+            ["MarketResolution:Hosts:de.ticketrush.test"] = "DE",
+        });
+
+        OptionsValidationException error = Should.Throw<OptionsValidationException>(() => factory.CreateClient());
+
+        error.Message.ShouldContain("MarketResolution:Hosts:de.ticketrush.test points at 'DE'");
+    }
 }

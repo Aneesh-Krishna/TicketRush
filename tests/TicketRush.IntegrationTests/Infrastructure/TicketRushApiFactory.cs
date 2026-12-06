@@ -12,6 +12,7 @@ using Microsoft.Extensions.Time.Testing;
 using Serilog.Core;
 
 using TicketRush.BuildingBlocks.Email;
+using TicketRush.BuildingBlocks.Markets;
 
 namespace TicketRush.IntegrationTests.Infrastructure;
 
@@ -53,6 +54,12 @@ public sealed class TicketRushApiFactory(string connectionString, IReadOnlyDicti
     /// <summary>The OTP HMAC pepper (32 random bytes, Base64), new for every test run.</summary>
     public static string OtpPepper { get; } = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32));
 
+    /// <summary>
+    /// The market every client from <c>CreateClient</c> sends in X-Market, so tests that aren't about markets don't have to.
+    /// Market tests remove it (<c>client.DefaultRequestHeaders.Remove(MarketResolutionOptions.HeaderName)</c>).
+    /// </summary>
+    public const string DefaultMarket = "IN";
+
     public FakeTimeProvider TimeProvider { get; } = new(StartTime);
 
     // Started only by the tests that sign in with Google; most tests never touch it.
@@ -73,6 +80,12 @@ public sealed class TicketRushApiFactory(string connectionString, IReadOnlyDicti
         HttpClient client = CreateClient();
         client.DefaultRequestHeaders.Add(TestPipelineStartupFilter.LocalPortHeader, ManagementPort.ToString(CultureInfo.InvariantCulture));
         return client;
+    }
+
+    protected override void ConfigureClient(HttpClient client)
+    {
+        base.ConfigureClient(client);
+        client.DefaultRequestHeaders.Add(MarketResolutionOptions.HeaderName, DefaultMarket);
     }
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)

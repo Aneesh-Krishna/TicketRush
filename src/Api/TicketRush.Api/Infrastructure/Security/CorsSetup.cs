@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Options;
 
 using TicketRush.BuildingBlocks.Correlation;
+using TicketRush.BuildingBlocks.Markets;
 
 using FrameworkCorsOptions = Microsoft.AspNetCore.Cors.Infrastructure.CorsOptions;
 
@@ -29,8 +30,8 @@ internal static class CorsSetup
             .Configure<IOptions<CorsOptions>>((cors, allowed) => cors.AddPolicy(PolicyName, policy => policy
                 .WithOrigins([.. allowed.Value.AllowedOrigins])
                 .WithMethods(HttpMethods.Get, HttpMethods.Post, HttpMethods.Put, HttpMethods.Patch, HttpMethods.Delete)
-                .WithHeaders("Authorization", "Content-Type", CorrelationId.HeaderName)
-                .WithExposedHeaders(CorrelationId.HeaderName, "api-supported-versions", "Retry-After")
+                .WithHeaders("Authorization", "Content-Type", "If-Match", CorrelationId.HeaderName, MarketResolutionOptions.HeaderName)
+                .WithExposedHeaders(CorrelationId.HeaderName, "api-supported-versions", "Retry-After", "ETag", "Location")
                 .SetPreflightMaxAge(TimeSpan.FromMinutes(10))));
 
         return services;

@@ -20,6 +20,11 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- Feature flags with a market-aware filter (Markets/MarketFeatureFilter). Modules inject IFeatureManagerSnapshot. -->
+    <PackageReference Include="Microsoft.FeatureManagement" />
+  </ItemGroup>
+
+  <ItemGroup>
     <!-- SMTP for the IEmailSender adapter (Email/SmtpEmailSender). Modules see only the IEmailSender port. -->
     <PackageReference Include="MailKit" />
   </ItemGroup>

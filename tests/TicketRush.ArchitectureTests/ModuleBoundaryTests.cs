@@ -42,5 +42,20 @@ public class ModuleBoundaryTests
             $"{assemblyName} must stay a plain contracts library, but references: {string.Join(", ", offending)}");
     }
 
+    [Fact]
+    public void Catalog_reads_claims_and_never_uses_Identity_or_its_user_store()
+    {
+        // Ownership is decided from the access token's sub claim alone. Catalog may name Identity's contract constants
+        // (claim and policy names), but never the module, ASP.NET Core Identity or its EF Core stores: no user lookups,
+        // so the check keeps working once Catalog is a service of its own.
+        var offending = Referenced("TicketRush.Modules.Catalog")
+            .Where(r => r == "TicketRush.Modules.Identity"
+                     || r.StartsWith("Microsoft.AspNetCore.Identity", StringComparison.Ordinal)
+                     || r.StartsWith("Microsoft.Extensions.Identity", StringComparison.Ordinal))
+            .ToList();
+
+        Assert.True(offending.Count == 0, $"Catalog must not depend on Identity: {string.Join(", ", offending)}");
+    }
+
     private static IEnumerable<string> Referenced(string assemblyName) => TicketRushAssemblies.Referenced(assemblyName);
 }

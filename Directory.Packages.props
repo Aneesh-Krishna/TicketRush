@@ -53,6 +53,12 @@
     <PackageVersion Include="Microsoft.AspNetCore.Authentication.OpenIdConnect" Version="10.0.15" />
   </ItemGroup>
 
+  <ItemGroup Label="Feature flags">
+    <!-- Per-market feature flags (ADR-0011). MIT. Without it: a hand-rolled IOptions<bool> per flag, with no filters, no
+         per-request snapshot and no standard config schema. -->
+    <PackageVersion Include="Microsoft.FeatureManagement" Version="4.8.0" />
+  </ItemGroup>
+
   <ItemGroup Label="Email">
     <!-- SMTP client (MIT). System.Net.Mail.SmtpClient is marked "not recommended for new development" by Microsoft. -->
     <PackageVersion Include="MailKit" Version="5.0.0" />

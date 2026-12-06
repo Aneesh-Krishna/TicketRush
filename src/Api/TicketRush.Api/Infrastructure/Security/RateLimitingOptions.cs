@@ -25,4 +25,11 @@ public sealed class RateLimitingOptions
 
     [Range(1, 3600)]
     public int AuthWindowSeconds { get; init; } = 60;
+
+    /// <summary>Requests per window per IP to anonymous read endpoints with the <c>public</c> policy (event list, venues).</summary>
+    [Range(1, 10_000)]
+    public int PublicPermitLimit { get; init; } = 60;
+
+    [Range(1, 3600)]
+    public int PublicWindowSeconds { get; init; } = 60;
 }

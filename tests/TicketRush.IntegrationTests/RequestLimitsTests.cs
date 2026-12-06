@@ -8,6 +8,7 @@ using Microsoft.AspNetCore.Http.Metadata;
 using Microsoft.Extensions.DependencyInjection;
 
 using TicketRush.IntegrationTests.Infrastructure;
+using TicketRush.Modules.Catalog;
 using TicketRush.Modules.Identity;
 
 namespace TicketRush.IntegrationTests;
@@ -70,6 +71,17 @@ public sealed class RequestLimitsTests(PostgresFixture postgres) : IntegrationTe
         IdentityModule.MaxRequestBodySizeBytes.ShouldBeLessThan(GlobalLimitBytes);
     }
 
+    [Fact]
+    public void Catalog_event_endpoints_have_a_lower_body_limit()
+    {
+        // Events and tiers are a few short fields. (Venue creation carries a seat map and keeps the global limit.)
+        Endpoint[] events = Factory.GetEndpoints().Where(e => e.RoutePattern().Contains("/catalog/events", StringComparison.Ordinal)).ToArray();
+
+        events.ShouldNotBeEmpty();
+        events.ShouldAllBe(e => e.Metadata.GetMetadata<IRequestSizeLimitMetadata>()!.MaxRequestBodySize == CatalogModule.MaxEventRequestBodySizeBytes);
+        CatalogModule.MaxEventRequestBodySizeBytes.ShouldBeLessThan(GlobalLimitBytes);
+    }
+
     private Endpoint[] IdentityEndpoints() =>
         Factory.GetEndpoints().Where(e => e.RoutePattern().Contains("/identity", StringComparison.Ordinal)).ToArray();
 
@@ -82,6 +94,10 @@ public sealed class RequestLimitsTests(PostgresFixture postgres) : IntegrationTe
         // Long Expect100ContinueTimeout: by default the client gives up waiting after 1 s and sends the body anyway.
         HttpClient client = new(new SocketsHttpHandler { Expect100ContinueTimeout = TimeSpan.FromSeconds(30) }) { BaseAddress = new Uri(address) };
         client.DefaultRequestHeaders.ExpectContinue = true;
+
+        // Not built by the factory, so it doesn't get the factory's default X-Market. Without one, the Api answers 400
+        // before it reads the body.
+        client.DefaultRequestHeaders.Add(BuildingBlocks.Markets.MarketResolutionOptions.HeaderName, TicketRushApiFactory.DefaultMarket);
         return client;
     }
 }

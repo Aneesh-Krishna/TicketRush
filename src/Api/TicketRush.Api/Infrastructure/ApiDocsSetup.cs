@@ -31,6 +31,7 @@ internal static class ApiDocsSetup
             {
                 options.Document.AddDocumentTransformer<BearerSecuritySchemeTransformer>();
                 options.Document.AddOperationTransformer<BearerSecuritySchemeTransformer>();
+                options.Document.AddOperationTransformer<MarketHeaderOperationTransformer>();
             });
 
         return services;

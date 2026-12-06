@@ -3,6 +3,7 @@ using TicketRush.Api.Infrastructure.Security;
 using TicketRush.BuildingBlocks.Auditing;
 using TicketRush.BuildingBlocks.Correlation;
 using TicketRush.BuildingBlocks.Email;
+using TicketRush.BuildingBlocks.Markets;
 using TicketRush.Modules.Catalog;
 using TicketRush.Modules.Identity;
 
@@ -30,6 +31,7 @@ builder.Services.AddSingleton(TimeProvider.System);
 
 builder.Services.AddAuditLog();                  // IAuditLog: append-only audit.audit_log
 builder.Services.AddEmail();                     // IEmailSender: SMTP via MailKit (Mailpit locally, from the AppHost)
+builder.Services.AddMarkets(builder.Configuration); // markets (tenants): IMarketContext, per-market settings, feature flags (ADR-0011)
 builder.Services.AddIdentityModule(builder.Configuration);
 builder.Services.AddCatalogModule(builder.Configuration);
 
@@ -50,7 +52,9 @@ app.UseHttpsRedirection();
 app.UseCors(CorsSetup.PolicyName);   // 7. before auth, so a preflight (OPTIONS, never has a token) is answered here
 app.UseAuthentication();             // 8. who is calling
 app.UseRateLimiter();                // 9. after authentication (so limits can later be per user), before the 401/403
-app.UseAuthorization();              // 10. may they call this endpoint (fallback policy or the endpoint's own)
+app.UseMarketResolution();           // 10. which market (X-Market or host), else 400. After the limiter, so a flood of bad
+                                     //     markets is throttled; after authentication, which answers the OIDC callback
+app.UseAuthorization();              // 11. may they call this endpoint (fallback policy or the endpoint's own)
 
 app.MapTicketRushApiDocs();          // OpenAPI + Scalar, Development only
 app.MapDefaultEndpoints();           // /health and /alive (ADR 0004)

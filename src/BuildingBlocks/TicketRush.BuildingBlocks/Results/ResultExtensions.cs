@@ -40,9 +40,13 @@ public static class ResultExtensions
             extensions: new Dictionary<string, object?> { [ErrorCodeKey] = error.Code });
     }
 
-    // The framework's defaults cover the RFC 9110 statuses; 429 is defined in RFC 6585 and gets no default link.
-    private static string? TypeFor(ErrorType type) =>
-        type == ErrorType.TooManyRequests ? "https://tools.ietf.org/html/rfc6585#section-4" : null;
+    // The framework's defaults cover the RFC 9110 statuses; 428 and 429 are defined in RFC 6585 and get no default link.
+    private static string? TypeFor(ErrorType type) => type switch
+    {
+        ErrorType.TooManyRequests => "https://tools.ietf.org/html/rfc6585#section-4",
+        ErrorType.PreconditionRequired => "https://tools.ietf.org/html/rfc6585#section-3",
+        _ => null,
+    };
 
     public static int StatusCodeFor(ErrorType type) => type switch
     {
@@ -52,6 +56,8 @@ public static class ResultExtensions
         ErrorType.Unauthorized => StatusCodes.Status401Unauthorized,
         ErrorType.Forbidden => StatusCodes.Status403Forbidden,
         ErrorType.TooManyRequests => StatusCodes.Status429TooManyRequests,
+        ErrorType.PreconditionFailed => StatusCodes.Status412PreconditionFailed,
+        ErrorType.PreconditionRequired => StatusCodes.Status428PreconditionRequired,
         _ => throw new ArgumentOutOfRangeException(nameof(type), type, "Unknown error type."),
     };
 }

@@ -650,9 +650,9 @@ Step-by-step instructions with the reasoning behind each step: [TicketRush-Setup
 - [ ] JWT access tokens (short-lived) + refresh tokens (rotated, stored hashed, reuse detection revokes the family), roles and policies
 - [ ] Google sign-in via OpenID Connect (authorization code + PKCE), account linking, tests with a fake OIDC provider
 - [ ] OTP login; bearer and HttpOnly-cookie token modes
-- [ ] Markets (tenants): market resolution middleware, per-market settings via the Options pattern, EF Core global query filter by market, feature flags per market
+- [x] Markets (tenants): market resolution middleware, per-market settings via the Options pattern, EF Core global query filter by market, feature flags per market
 - [x] Continuous query optimization "always on" setup: `pg_stat_statements`, `auto_explain`, slow-command interceptor, `TagWith` per slice, `docs/perf/query-review.sql` + first baseline in `docs/perf/metrics.md`
-- [ ] Catalog CRUD: venues, seat maps, events, pricing tiers; organizers can edit only their own events (resource-based authorization)
+- [x] Catalog CRUD: venues, seat maps, events, pricing tiers; organizers can edit only their own events (resource-based authorization)
 - [x] EF Core migrations, one schema per module; extend the architecture tests as modules gain code
 - [ ] Shared integration-test fixture: one Postgres container per test run (Testcontainers), Respawn to reset data, `WebApplicationFactory`
 - [x] Global exception handling (`IExceptionHandler`) + ProblemDetails; Result pattern for expected failures

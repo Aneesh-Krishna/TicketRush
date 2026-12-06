@@ -1,7 +1,9 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
 
   <ItemGroup>
     <ProjectReference Include="..\TicketRush.Modules.Catalog.Contracts\TicketRush.Modules.Catalog.Contracts.csproj" />
+    <!-- Contracts only: the claim and policy names. Catalog reads the caller's claims; it never calls Identity. -->
+    <ProjectReference Include="..\..\Identity\TicketRush.Modules.Identity.Contracts\TicketRush.Modules.Identity.Contracts.csproj" />
     <ProjectReference Include="..\..\..\BuildingBlocks\TicketRush.BuildingBlocks\TicketRush.BuildingBlocks.csproj" />
   </ItemGroup>
 
@@ -13,6 +15,10 @@
 
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="TicketRush.Modules.Catalog.Tests" />
   </ItemGroup>
 
   <ItemGroup>

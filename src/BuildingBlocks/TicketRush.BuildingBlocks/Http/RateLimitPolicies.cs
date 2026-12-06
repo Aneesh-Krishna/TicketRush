@@ -12,4 +12,10 @@ public static class RateLimitPolicies
     /// register, refresh, OTP, password reset). On top of the global per-IP limit, which applies to every request.
     /// </summary>
     public const string Auth = "auth";
+
+    /// <summary>
+    /// Per client IP, for anonymous read endpoints (the public event list, venue pages). They need no account, so the
+    /// only thing between a scraper and the database is this limit. On top of the global per-IP limit.
+    /// </summary>
+    public const string Public = "public";
 }
