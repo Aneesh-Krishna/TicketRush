@@ -17,6 +17,11 @@ stolen (XSS, logs, a lost phone), so the design has to limit what a stolen token
    rotation plus reuse detection makes a stolen refresh token show itself the first time either party uses it.
 3. **Opaque access tokens checked against the database on every request.** Instantly revocable, but every request in
    every service becomes a call to Identity's database, which is what Phase 5 is trying to avoid.
+4. **Someone else's tokens:** a separate identity server (Keycloak, an OpenIddict server, a hosted IdP) issues them,
+   or the API accepts Google's ID token directly. An identity server is one more deployable (or a bill) for a single
+   first-party API. Google's tokens carry no TicketRush roles, tie every service to Google, and would leave local and
+   Google users with two kinds of credential. So we issue our **own** JWTs, the same ones whichever way the user
+   signed in (password, OTP or Google, ADR-0010).
 
 ## Decision
 Option 2.
@@ -52,4 +57,5 @@ Option 2.
 ## What would make us revisit this
 Phase 5 (publish a JWKS document and rotate keys with an overlap window); a need to revoke access tokens instantly
 (a deny-list by `jti`, or shorter lifetimes); clients that legitimately refresh in parallel (a short grace period for
-the just-consumed token).
+the just-consumed token); third-party clients or several of our own apps needing OAuth consent or SSO between them
+(run a real authorization server, e.g. OpenIddict, instead of minting tokens in the Identity module).

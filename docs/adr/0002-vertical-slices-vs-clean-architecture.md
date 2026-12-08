@@ -23,7 +23,7 @@ Use vertical slices: one folder per feature (endpoint + handler + validator + da
 - **Easier:** fewer projects and less ceremony; a feature can be read, changed and deleted as one unit; each slice can be tuned on its own.
 - **Harder:** some code is duplicated between slices. This is accepted: duplication is cheaper than the wrong abstraction.
 - **We now have to:** watch for real shared business rules and move them into the domain model when they appear, rather than copying them a third time.
-- EF Core's `DbContext` is already a unit of work and its `DbSet` is already a repository, so wrapping it adds code without adding value.
+- EF Core's `DbContext` is already a unit of work and its `DbSet` is already a repository, so wrapping it adds code without adding value. ADR-0013 records this in full.
 
 ## What would make us revisit this
 Several slices keep duplicating the same complex domain logic, or slices start calling each other's handlers. Either is a sign that a shared domain model (or a layer) is needed in that module.

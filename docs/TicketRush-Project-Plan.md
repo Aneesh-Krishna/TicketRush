@@ -647,24 +647,32 @@ Step-by-step instructions with the reasoning behind each step: [TicketRush-Setup
 
 ### Phase 1: Foundation (2–3 weeks)
 - [x] Identity: register, login, email confirmation, password reset, lockout (ASP.NET Core Identity on Postgres); Mailpit for local email (ADR-0007)
-- [ ] JWT access tokens (short-lived) + refresh tokens (rotated, stored hashed, reuse detection revokes the family), roles and policies
-- [ ] Google sign-in via OpenID Connect (authorization code + PKCE), account linking, tests with a fake OIDC provider
-- [ ] OTP login; bearer and HttpOnly-cookie token modes
+- [x] JWT access tokens (short-lived) + refresh tokens (rotated, stored hashed, reuse detection revokes the family), roles and policies
+- [x] Google sign-in via OpenID Connect (authorization code + PKCE), account linking, tests with a fake OIDC provider
+- [x] OTP login; bearer and HttpOnly-cookie token modes
 - [x] Markets (tenants): market resolution middleware, per-market settings via the Options pattern, EF Core global query filter by market, feature flags per market
 - [x] Continuous query optimization "always on" setup: `pg_stat_statements`, `auto_explain`, slow-command interceptor, `TagWith` per slice, `docs/perf/query-review.sql` + first baseline in `docs/perf/metrics.md`
 - [x] Catalog CRUD: venues, seat maps, events, pricing tiers; organizers can edit only their own events (resource-based authorization)
 - [x] EF Core migrations, one schema per module; extend the architecture tests as modules gain code
-- [ ] Shared integration-test fixture: one Postgres container per test run (Testcontainers), Respawn to reset data, `WebApplicationFactory`
+- [x] Shared integration-test fixture: one Postgres container per test run (Testcontainers), Respawn to reset data, `WebApplicationFactory`
 - [x] Global exception handling (`IExceptionHandler`) + ProblemDetails; Result pattern for expected failures
 - [x] FluentValidation; Options pattern with `ValidateOnStart`
 - [x] Serilog + OpenTelemetry basics (Aspire gives you traces from day one), health checks (liveness vs readiness)
 - [x] API versioning, OpenAPI + Scalar
 - [x] Security baseline from the Security playbook: security headers, strict CORS, fallback "authenticated" policy, request size limits, PII-masking log policy, audit log table, least-privilege DB roles (`migrator` vs `app`)
-- [ ] CI security: NuGet audit failing on vulnerable packages, Dependabot, CodeQL, gitleaks
+- [x] CI security: NuGet audit failing on vulnerable packages, Dependabot, CodeQL, gitleaks
+- [x] ADRs: 0004 logging and health, 0005 security baseline, 0006 migrator and least-privilege roles, 0007 local accounts, 0008 own ES256 JWTs and refresh families, 0009 cookie mode and OTP, 0010 OIDC handler over `AddGoogle` and linking rules, 0011 market tenancy with query filters, 0012 ownership and concurrency, 0013 EF Core directly, no repositories ([index](adr/README.md))
+- [x] Phase 1 questions answered in [questions.md](questions.md)
 
 **Done when:** every request log carries a correlation ID and trace ID, and a test proves User A cannot read or edit User B's resources (BOLA).
 
 **Done when (also):** a user can sign up locally, sign in with Google, link both to one account, and every bad-token test (state, nonce, signature, expiry, audience) fails as expected.
+
+**Phase 1 closed 2026-12-06.** `dotnet build -c Release` (0 warnings), `dotnet test -c Release --no-build` (913 passed, 0 failed, 0 skipped) and `dotnet format --verify-no-changes` all pass. Evidence for both "Done when" lines (all in `tests/TicketRush.IntegrationTests`):
+- [x] **Correlation ID and trace ID on every request log:** `CorrelationIdTests.Request_logs_carry_correlation_and_trace_id` checks every log line of a normal request and of a failing one (500): the same correlation ID as the response header, a trace ID on every line, one trace per request. Also `Replaced_correlation_id_is_the_one_in_the_logs`.
+- [x] **BOLA:** `Catalog/EventOwnershipTests`. Organizer B gets 404 for organizer A's draft and changes nothing with put, delete, publish or tier writes; "not yours" and "doesn't exist" are identical 404s; an admin who isn't the owner gets 404; anonymous gets 401, a customer 403; the owner in another market gets 404.
+- [x] **Local signup, Google sign-in, linking:** `Identity/RegisterTests` + `ConfirmEmailTests` + `LoginTests` (local account); `Identity/GoogleSignInTests.First_sign_in_creates_a_passwordless_user_and_redirects_with_a_one_time_code` and `Exchanging_the_code_returns_tokens_for_the_google_user` (Google); `Link_adds_google_to_the_signed_in_user_who_can_then_sign_in_with_it` (registers and confirms a local user, links Google while signed in, then signs in with Google and gets the same `sub`); `Sign_in_never_links_to_a_local_account_on_email_alone` (the linking rule).
+- [x] **Bad-token tests:** Google ID token, `GoogleSignInTests.An_invalid_id_token_is_rejected_and_creates_no_user` (wrong nonce, foreign signing key, expired, wrong audience, wrong issuer, each asserting its IdentityModel error code), plus `A_tampered_state_is_rejected_before_the_code_is_redeemed`, `A_state_from_another_browser_is_rejected` and `A_code_issued_for_another_pkce_challenge_is_refused`. Our access token, `Identity/AccessTokenTests`: expired, not yet valid, no expiry, tampered signature, tampered payload, `alg: none`, HS256 confusion, signed by another key, wrong issuer, wrong audience, all 401 without saying why.
 
 **You can now answer:** middleware pipeline order; DI lifetimes and captive dependencies; JWT vs session; refresh token rotation; OAuth 2.0 vs OIDC; authorization code + PKCE; authentication vs authorization; liveness vs readiness.
 
